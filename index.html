@@ -976,7 +976,7 @@ function build(){
       const w=sx1-sx0-0.02, h=H-clear-0.04;
       curPieces=[]; const leaf=makeLeaf(w,h,frameMat,fillMat,gateN(H)); stats.gateFill.set(s,{leaves:1,lens:curPieces.slice(),n:gateN(H)}); curPieces=null;
       const g=new THREE.Group();
-      const zl = W>0 ? -0.2 : -(pb/2+0.06);
+      const gapW=Math.max(sp.gapAfter||0,sp.gapBefore||0), zl = (W>0||gapW>0) ? -0.2 : -(pb/2+0.06);
       g.position.set(sx0+0.01,e0+clear+0.02,zl);
       g.add(leaf);
       const dir=s.dir>0?1:-1;
@@ -991,6 +991,8 @@ function build(){
       [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
       box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
       let mx=0;
+      if(sp.gapAfter>0) decoWall(len+pa/2+0.02, sp.gapAfter-pa-0.04);        // múr v priestore, kam sa brána otvára
+      if(sp.gapBefore>0) decoWall(-sp.gapBefore+pa/2+0.02, sp.gapBefore-pa-0.04);
       const farFree=dir>0?freeR:freeL;
       if(W===0&&farFree){ const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; decoWall(wx2,cw); }
       if(s.motor){
@@ -1445,7 +1447,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.0';
+const APP_VERSION='5.1';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
