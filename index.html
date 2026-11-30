@@ -331,7 +331,6 @@
             <label for="post">Stĺpik (mm)</label>
             <select id="post">
               <option value="50x60">50 × 60 (len do 1,0 m)</option>
-              <option value="60x60">60 × 60</option>
               <option value="70x70" selected>70 × 70</option>
               <option value="80x80">80 × 80</option>
             </select>
@@ -476,7 +475,7 @@
 /* ================= KATALÓG (orientačné ceny v € bez DPH – upravte podľa umakov.sk) ================= */
 const CATALOG = {
   vat: 0.23,
-  postPerM: {'50x60': 9.5, '60x60': 11, '70x70': 15, '80x80': 19.5}, // € / bm stĺpika
+  postPerM: {'50x60': 9.5, '70x70': 15, '80x80': 19.5}, // € / bm stĺpika
   postCap: 2.5,            // krytka stĺpika, ks
   slatBars: {40:26, 100:38, 120:45},   // lamela 20xV, tyč 6 m (20x100 ≈ 38 € podľa umakov, ostatné odhad)
   louvreBars: {105:37, 120:39.82},     // žalúzia 20x105 oválna (odhad) / 20x120 (cena z umakov)
@@ -518,7 +517,6 @@ const COLORS = [
 /* ================= CENNÍK: položky, ktoré možno prepísať nahraním cien ================= */
 const PRICE_ITEMS=[
  {k:'post_50x60',n:'Stĺpik 50×60',u:'€/bm',p:['postPerM','50x60']},
- {k:'post_60x60',n:'Stĺpik 60×60',u:'€/bm',p:['postPerM','60x60']},
  {k:'post_70x70',n:'Stĺpik 70×70',u:'€/bm',p:['postPerM','70x70']},
  {k:'post_80x80',n:'Stĺpik 80×80',u:'€/bm',p:['postPerM','80x80']},
  {k:'post_cap',n:'Krytka stĺpika',u:'€/ks',p:['postCap']},
@@ -814,7 +812,7 @@ function build(){
     const ov=state.postOv&&state.postOv[pi];
     if(ov){
       if(ov.col && COLORS.some(c=>c.id===ov.col)) p.col=ov.col;
-      if(ov.size && /^(50x60|60x60|70x70|80x80)$/.test(ov.size) && !(ov.size==='50x60' && p.h>1.0+1e-9)) p.size=ov.size;
+      if(ov.size && /^(50x60|70x70|80x80)$/.test(ov.size) && !(ov.size==='50x60' && p.h>1.0+1e-9)) p.size=ov.size;
     }
   });
   const pa = Math.max(0.06,...posts.map(p=>dims(p.size)[0]));
@@ -1092,7 +1090,7 @@ function showPick(){
   const colOpts=(cur,first)=>`<option value="">${first}</option>`+COLORS.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${c.name}</option>`).join('');
   if(sel.kind==='post'){
     const ov=(state.postOv&&state.postOv[sel.i])||{}, h=stats.postH?stats.postH[sel.i]:0;
-    const sizes=['50x60','60x60','70x70','80x80'].map(z=>`<option value="${z}" ${ov.size===z?'selected':''} ${z==='50x60'&&h>1.0+1e-9?'disabled':''}>${z.replace('x','×')}</option>`).join('');
+    const sizes=['50x60','70x70','80x80'].map(z=>`<option value="${z}" ${ov.size===z?'selected':''} ${z==='50x60'&&h>1.0+1e-9?'disabled':''}>${z.replace('x','×')}</option>`).join('');
     el.innerHTML=`<b>Stĺpik ${sel.i+1}</b> <button data-x="1" title="Zavrieť">✕</button>
       <label>Farba stĺpika</label><select id="pkCol">${colOpts(ov.col,'podľa nastavenia')}</select>
       <label>Veľkosť</label><select id="pkSize"><option value="">automaticky</option>${sizes}</select>
@@ -1348,7 +1346,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.9';
+const APP_VERSION='4.0';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1876,9 +1874,9 @@ function applyCfg(o){
   if(!o || typeof o!=='object') throw new Error('bad');
   const num=(v,min,max,d)=>{v=parseFloat(v);return isNaN(v)?d:Math.min(Math.max(v,min),max);};
   state.height=num(o.height,0.8,2.2,state.height);
-  if(['50x60','60x60','70x70','80x80'].includes(o.post)) state.post=o.post;
+  if(['50x60','70x70','80x80'].includes(o.post)) state.post=o.post;
   window.__skipClear=true; state.slatOv={}; if(o.slatOv&&typeof o.slatOv==='object') Object.keys(o.slatOv).forEach(k=>{ if(/^\d+\.\d+\.\d+$/.test(k)&&COLORS.some(c=>c.id===o.slatOv[k])) state.slatOv[k]=o.slatOv[k]; });
-  state.postOv={}; if(o.postOv&&typeof o.postOv==='object') Object.keys(o.postOv).forEach(k=>{ const v=o.postOv[k]||{}; if(!/^\d+$/.test(k)) return; const r={}; if(COLORS.some(c=>c.id===v.col)) r.col=v.col; if(['50x60','60x60','70x70','80x80'].includes(v.size)) r.size=v.size; if(r.col||r.size) state.postOv[k]=r; });
+  state.postOv={}; if(o.postOv&&typeof o.postOv==='object') Object.keys(o.postOv).forEach(k=>{ const v=o.postOv[k]||{}; if(!/^\d+$/.test(k)) return; const r={}; if(COLORS.some(c=>c.id===v.col)) r.col=v.col; if(['50x60','70x70','80x80'].includes(v.size)) r.size=v.size; if(r.col||r.size) state.postOv[k]=r; });
   if(['20','40'].includes(o.model)) state.model=o.model;
   if(['h','v'].includes(o.orient)) state.orient=o.orient;
   if([40,100,120].includes(+o.slatW)) state.slatW=+o.slatW;
