@@ -20,6 +20,10 @@
   .view{position:sticky;top:14px;align-self:start;min-width:0}
   #stage{position:relative;height:calc(100vh - 110px);min-height:420px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#dfe9f2;touch-action:none}
   #stage canvas{display:block;width:100%;height:100%}
+  #pick{position:absolute;right:10px;top:10px;background:#fff;border:1px solid #ccd;border-radius:10px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:13px;max-width:210px;z-index:5}
+  #pick label{display:block;margin-top:6px;font-size:12px;color:#555}
+  #pick select,#pick button{width:100%;margin-top:3px;font-size:13px}
+  #pick button[data-x]{width:auto;float:right;margin:0;padding:0 6px}
   .hud{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
   .hud button{background:rgba(255,255,255,.92)}
   .hint{position:absolute;right:10px;top:10px;font-size:12px;color:#44586b;background:rgba(255,255,255,.8);padding:4px 8px;border-radius:8px}
@@ -149,9 +153,9 @@
         <div class="note">Medzery 20, 30, 50 a 100 mm zodpovedajú dištančným krycím lištám umakov.</div>
       </div>
       <div id="m40wrap" style="margin-top:10px" hidden>
-        <label for="gapNum">Rozostup žalúzií (od osi k osi, mm)</label>
-        <input id="gapNum" type="number" min="40" max="200" step="5" value="80">
-        <div class="note">Model 40 má pevný sklon lamiel 45°. Presný rozostup overte u predajcu – umakov ho nezverejňuje.</div>
+        <label for="lapSel">Uloženie žalúzií</label>
+        <select id="lapSel"><option value="over">Prekrývajúce sa (neprehľadný plot)</option><option value="open">Neprekrývajúce sa (priehľadný, so škárou)</option></select>
+        <div class="note">Model 40 má pevný sklon 45°. Rozostup sa dopočíta z rozmeru žalúzie (<span id="pitchInfo"></span>) – presnú hodnotu overte u predajcu.</div>
       </div>
       <div style="margin-top:12px">
         <label>Základná farba výplne</label>
@@ -227,11 +231,14 @@
 
     <div class="card" id="priceCard">
       <h2>6. Cenník – nahranie vlastných cien</h2>
-      <div class="note" style="margin-top:0">Ceny (bez DPH) môžeš nahrať ako súbor <b>CSV alebo Excel (.xlsx)</b>, vložiť ako text alebo upraviť ručne. Stĺpce: <b>kluc</b> (alebo kód produktu umakov, napr. FG/AL40-6000-R7016) a <b>cena</b>. Najľahšie: stlač „Zobraziť šablónu“, uprav ceny v Exceli a nahraj späť. Ceny sa ukladajú v tomto prehliadači.</div>
+      <div class="note" style="margin-top:0">Nahraj <b>Excel (.xlsx) alebo CSV</b>. List <b>Cenník</b>: stĺpce „Katalógové číslo“, „Názov“, „Cena bez DPH“ (export z ERP – farbu a dĺžku stránka prečíta z čísla, napr. FG/PRO70x70-6000-R7016). List <b>Zostavy</b>: čo patrí ku ktorému prvku (napr. ku stĺpiku 70×70 krytka a kotvy). Po nahraní cenníka sa v súpise ukážu presné katalógové čísla; čo v cenníku chýba, stránka vypíše. Údaje sa ukladajú v tomto prehliadači.</div>
+      <div class="note" id="skuInfo"></div>
       <div class="btns" style="margin-top:10px">
         <label class="fileBtn">Nahrať súbor (CSV / Excel)<input type="file" id="priceFile" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden></label>
         <button id="priceTpl">Zobraziť šablónu</button>
         <button id="priceDl">Stiahnuť šablónu (CSV)</button>
+        <button id="recTpl">Zobraziť zostavy</button>
+        <button id="skuClear">Vymazať katalóg</button>
         <button id="priceReset">Pôvodné ceny</button>
       </div>
       <textarea id="priceText" placeholder="Sem vlož riadky v tvare: kluc;cena (napr. adapter40;46,92) a stlač „Použiť vložené ceny“." style="margin-top:10px"></textarea>
@@ -352,8 +359,8 @@ const PRESETS = {
 
 /* ================= STAV ================= */
 const state = {
-  height:1.5, post:'70x70', model:'20', orient:'h', slatW:100, bladeW:105, gap20:20, gap40:80,
-  color:'antracit', postColor:'same', open:false, extras:true, start:0,
+  height:1.5, post:'70x70', model:'20', orient:'h', slatW:100, bladeW:105, gap20:20, gap40:80, lap:'over',
+  color:'antracit', postColor:'same', postOv:{}, open:false, extras:true, start:0,
   segs: JSON.parse(JSON.stringify(PRESETS.straight.segs))
 };
 const $ = id => document.getElementById(id);
@@ -397,35 +404,7 @@ flat(0,1.1,300,1.8,'#c4c2bc',0.004);               // chodník
 (function(){ const c=new THREE.Mesh(unit,envMat('#a9a9a6')); c.scale.set(300,0.12,0.15); c.position.set(0,0.06,2.075); c.receiveShadow=true; scene.add(c); })();
 flat(0,5.9,300,7.5,'#44474c',0.003);                // cesta
 for(let x=-60;x<60;x+=4) flat(x,5.9,2,0.14,'#e8e8e0',0.006);
-const homeGroup = new THREE.Group(); scene.add(homeGroup);   // dom + stromy sa posúvajú dozadu pri dlhých bokoch
-(function buildHouse(){
-  const g=new THREE.Group();
-  const wall=envMat('#e8e1d3'), roofM=envMat('#6b4a3f',.8), trim=envMat('#f3f3ef');
-  const glass=new THREE.MeshStandardMaterial({color:'#6f8aa3',roughness:.15,metalness:.4});
-  const W=11, D=8, Hh=5.2, zf=-7.5, zc=zf-D/2, R=2.3;
-  const b=(x0,y0,z0,w,h,d,mat,sh=true)=>{const m=new THREE.Mesh(unit,mat);m.scale.set(w,h,d);m.position.set(x0+w/2,y0+h/2,z0+d/2);m.castShadow=sh;m.receiveShadow=true;g.add(m);return m;};
-  b(-W/2,0,zf-D,W,Hh,D,wall);
-  b(-W/2-0.03,0,zf-D-0.03,W+0.06,0.4,D+0.06,envMat('#8c8579'));
-  const ov=0.5, half=D/2+ov, L=Math.hypot(half,R), a=Math.atan2(R,half);
-  [[1,zc+half/2],[-1,zc-half/2]].forEach(([sg,zz])=>{
-    const m=new THREE.Mesh(unit,roofM); m.scale.set(W+1,0.18,L);
-    m.position.set(0,Hh+R/2+0.05,zz); m.rotation.x=sg*a; m.castShadow=true; m.receiveShadow=true; g.add(m);
-  });
-  const sh=new THREE.Shape(); sh.moveTo(-D/2,0); sh.lineTo(D/2,0); sh.lineTo(0,R); sh.closePath();
-  [-1,1].forEach(sg=>{
-    const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:'#e8e1d3',roughness:1,side:THREE.DoubleSide}));
-    m.position.set(sg*W/2,Hh,zc); m.rotation.y=Math.PI/2; g.add(m);
-  });
-  const win=(x,y,w=1.3,h=1.4)=>{ b(x-0.07,y-0.07,zf,w+0.14,h+0.14,0.05,trim); b(x,y,zf,w,h,0.08,glass); b(x+w/2-0.02,y,zf,0.04,h,0.09,trim); };
-  win(-0.4,1.2,1.5,1.3); win(4.0,1.2,1.2,1.3);
-  [-4.6,-1.6,1.4,4.0].forEach(x=>win(x,3.2,1.2,1.4));
-  b(2.2,0,zf,1.1,2.2,0.07,envMat('#4a3426'));
-  b(-5.0,0,zf,3.4,2.3,0.07,envMat('#cfcfca'));
-  for(let i=1;i<5;i++) b(-5.0,i*0.46,zf,3.4,0.02,0.09,envMat('#9a9a96'),false);
-  b(1.95,0,zf,1.6,0.16,0.9,envMat('#b9b6ae'));
-  b(2.6,Hh+0.6,zc-0.2,0.7,2.8,0.7,envMat('#8d5a48'));
-  homeGroup.add(g);
-})();
+const homeGroup = new THREE.Group(); scene.add(homeGroup);   // stromy sa posúvajú dozadu pri dlhých bokoch
 function tree(x,z,s){
   const t=new THREE.Mesh(new THREE.CylinderGeometry(0.14*s,0.2*s,2.2*s,8),envMat('#5b4330'));
   t.position.set(x,1.1*s,z); t.castShadow=true; homeGroup.add(t);
@@ -434,7 +413,6 @@ function tree(x,z,s){
 }
 function bush(x,z,r){ const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),envMat('#4b8742')); m.position.set(x,r*0.8,z); m.scale.y=0.8; m.castShadow=true; homeGroup.add(m); }
 tree(-9,-6,1.1); tree(9.5,-10,1.3); tree(-10,-13,0.9); tree(7.5,-3.5,0.8);
-[-5.2,-3.9,-0.8,0.5,1.9,5.1].forEach((x,i)=>bush(x,-6.7,0.45+(i%2)*0.12));
 
 let animators = [];
 let openAmt = 0;
@@ -453,11 +431,14 @@ const SLAT_T = 0.02, BLADE_T = 0.02;
 let curPieces = null;   // sem fillRect zapisuje dĺžky nastrihaných lamiel
 
 /* Výplň v obdĺžniku (x0..x0+w, y0..y0+h); vráti meter lamiel */
+/* Model 40: dve varianty – žalúzie sa prekrývajú (neprehľadné) alebo sa neprekrývajú (škára) */
+const visCover=()=>(state.bladeW/1000*Math.sin(TILT)+BLADE_T*Math.cos(TILT))*1000;
+function pitch40(){ const v=visCover(); return state.lap==='open' ? Math.round((v+30)/5)*5 : Math.round((v-9)/5)*5; }
 function fillRect(parent, x0,y0,w,h, mat){
   const horiz = state.orient==='h';
   const SLAT = state.slatW/1000, BLADE_W = state.bladeW/1000;
   if(state.model==='40'){            // Model 40 – žalúzie, pevný sklon 45°
-    const p = state.gap40/1000;
+    const p = pitch40()/1000;
     const along = horiz ? h : w;
     const n = Math.max(1, Math.round(along/p)), pitch = along/n;
     for(let i=0;i<n;i++){
@@ -564,10 +545,15 @@ function build(){
     if(i===L.arr.length-1) posts.push({x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n], col:state.postColor==='same'?colOf(sp.s):state.postColor});
   });
   const dims = sz=>sz.split('x').map(v=>+v/1000);
-  posts.forEach(p=>{
-    p.h=p.top-p.g;
+  posts.forEach((p,pi)=>{
+    p.idx=pi; p.h=p.top-p.g;
     p.size = (state.post==='50x60' && p.h>1.0+1e-9) ? '70x70' : state.post;   // 50x60 len do 1,0 m
     if(p.size!==state.post) stats.upgraded++;
+    const ov=state.postOv&&state.postOv[pi];
+    if(ov){
+      if(ov.col && COLORS.some(c=>c.id===ov.col)) p.col=ov.col;
+      if(ov.size && /^(50x60|60x60|70x70|80x80)$/.test(ov.size) && !(ov.size==='50x60' && p.h>1.0+1e-9)) p.size=ov.size;
+    }
   });
   const pa = Math.max(0.06,...posts.map(p=>dims(p.size)[0]));
   const pb = Math.max(0.06,...posts.map(p=>dims(p.size)[1]));
@@ -575,8 +561,8 @@ function build(){
   posts.forEach(p=>{
     const [qa,qb]=dims(p.size);
     const postMat=matsFor(p.col).post;
-    const m=new THREE.Mesh(unit,postMat); m.scale.set(qa,p.h,qb); m.position.set(p.x,p.g+p.h/2,p.z); m.rotation.y=p.phi; m.castShadow=true; m.receiveShadow=true; world.add(m);
-    const c=new THREE.Mesh(unit,postMat); c.scale.set(qa+0.01,0.02,qb+0.01); c.position.set(p.x,p.top+0.01,p.z); c.rotation.y=p.phi; c.castShadow=true; world.add(c);
+    const m=new THREE.Mesh(unit,postMat); m.scale.set(qa,p.h,qb); m.position.set(p.x,p.g+p.h/2,p.z); m.rotation.y=p.phi; m.castShadow=true; m.receiveShadow=true; m.userData.post=p.idx; world.add(m);
+    const c=new THREE.Mesh(unit,postMat); c.userData.post=p.idx; c.scale.set(qa+0.01,0.02,qb+0.01); c.position.set(p.x,p.top+0.01,p.z); c.rotation.y=p.phi; c.castShadow=true; world.add(c);
     stats.posts++; stats.postList.push({size:p.size,len:p.h+0.5,col:p.col});
   });
 
@@ -584,7 +570,7 @@ function build(){
   L.arr.forEach(sp=>{
     const s=sp.s, H=sp.H, len=sp.len, e0=sp.e0;
     const cid=colOf(s), M=matsFor(cid), frameMat=M.frame, fillMat=M.fill;
-    const sg=new THREE.Group(); sg.position.set(sp.px,0,sp.pz); sg.rotation.y=sp.phi; world.add(sg);
+    const sg=new THREE.Group(); sg.userData.seg=state.segs.indexOf(s); sg.position.set(sp.px,0,sp.pz); sg.rotation.y=sp.phi; world.add(sg);
     const x0=pa/2, x1=len-pa/2, cx=len/2;
 
     // terén pod prvkom (svah / vyvýšené miesto)
@@ -667,7 +653,8 @@ function build(){
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(0,0,L.minZ/2);
   cam.target.set(0,Hmax*0.45,L.minZ/2*0.5);
-  applyAnim();
+  stats.postH=posts.map(p=>p.h);
+  applyAnim(); drawSel();
 }
 function applyAnim(){ animators.forEach(f=>f(openAmt)); }
 
@@ -704,8 +691,82 @@ stage.addEventListener('pointermove',e=>{
     if(pinch0>0) cam.r*=pinch0/d; pinch0=d;
   }
 });
+let down0=null;
+stage.addEventListener('pointerdown',e=>{ down0=(e.target.closest('.hud')||e.target.closest('#pick'))?null:{x:e.clientX,y:e.clientY,t:Date.now()}; },true);
+stage.addEventListener('pointerup',e=>{
+  if(down0 && Math.hypot(e.clientX-down0.x,e.clientY-down0.y)<6 && Date.now()-down0.t<600) pickAt(e.clientX,e.clientY);
+  down0=null;
+});
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>stage.addEventListener(ev,e=>{ptrs.delete(e.pointerId);pinch0=0;}));
 stage.addEventListener('wheel',e=>{e.preventDefault();cam.r*=Math.exp(e.deltaY*0.001);},{passive:false});
+
+/* ===== výber prvku kliknutím: stĺpik / výplň ===== */
+let sel=null, selBox=null;
+const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
+function pickAt(cx,cy){
+  const r=stage.getBoundingClientRect();
+  ndc.set(((cx-r.left)/r.width)*2-1, -((cy-r.top)/r.height)*2+1);
+  ray.setFromCamera(ndc,camera);
+  const hits=ray.intersectObjects(world.children,true);
+  for(const h of hits){
+    let o=h.object;
+    while(o){
+      if(o.userData && o.userData.post!==undefined){ sel={kind:'post',i:o.userData.post}; showPick(); drawSel(); return; }
+      if(o.userData && o.userData.seg!==undefined && o.userData.seg>=0){
+        if(o.parent===world){ sel={kind:'seg',i:o.userData.seg}; showPick(); drawSel(); return; }
+      }
+      o=o.parent;
+    }
+  }
+  sel=null; showPick(); drawSel();
+}
+function drawSel(){
+  if(selBox){ world.remove(selBox); selBox=null; }
+  if(!sel) return;
+  let obj=null;
+  if(sel.kind==='post') world.children.forEach(o=>{ if(o.userData.post===sel.i && !obj) obj=o; });
+  else world.children.forEach(o=>{ if(o.userData.seg===sel.i) obj=o; });
+  if(!obj){ sel=null; showPick(); return; }
+  const bb=new THREE.Box3().setFromObject(obj), sz=bb.getSize(new THREE.Vector3()), ct=bb.getCenter(new THREE.Vector3());
+  const g=new THREE.BoxGeometry(sz.x+0.06,sz.y+0.06,sz.z+0.06);
+  selBox=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xffd400}));
+  selBox.position.copy(ct); selBox.userData.sel=true; world.add(selBox);
+}
+function showPick(){
+  const el=$('pick'); if(!el) return;
+  if(!sel){ el.style.display='none'; return; }
+  const colOpts=(cur,first)=>`<option value="">${first}</option>`+COLORS.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${c.name}</option>`).join('');
+  if(sel.kind==='post'){
+    const ov=(state.postOv&&state.postOv[sel.i])||{}, h=stats.postH?stats.postH[sel.i]:0;
+    const sizes=['50x60','60x60','70x70','80x80'].map(z=>`<option value="${z}" ${ov.size===z?'selected':''} ${z==='50x60'&&h>1.0+1e-9?'disabled':''}>${z.replace('x','×')}</option>`).join('');
+    el.innerHTML=`<b>Stĺpik ${sel.i+1}</b> <button data-x="1" title="Zavrieť">✕</button>
+      <label>Farba stĺpika</label><select id="pkCol">${colOpts(ov.col,'podľa nastavenia')}</select>
+      <label>Veľkosť</label><select id="pkSize"><option value="">automaticky</option>${sizes}</select>
+      <button id="pkAll">Použiť farbu pre všetky stĺpiky</button>`;
+  } else {
+    const s=state.segs[sel.i]; if(!s){ sel=null; el.style.display='none'; return; }
+    el.innerHTML=`<b>Prvok ${sel.i+1} – ${SEG_TYPES[s.type].name}</b> <button data-x="1" title="Zavrieť">✕</button>
+      <label>Farba výplne</label><select id="pkSegCol">${colOpts(s.color,'základná')}</select>`;
+  }
+  el.style.display='block';
+}
+(function(){
+  const el=document.createElement('div'); el.id='pick'; el.style.display='none'; stage.appendChild(el);
+  el.addEventListener('pointerdown',e=>e.stopPropagation());
+  el.addEventListener('click',e=>{ if(e.target.dataset.x){ sel=null; showPick(); drawSel(); } if(e.target.id==='pkAll'){ const c=($('pkCol').value); if(c){ state.postColor=c; $('postColor').value=c; state.postOv={}; } else { state.postColor='same'; $('postColor').value='same'; state.postOv={}; } refresh(); showPick(); } });
+  el.addEventListener('change',e=>{
+    if(e.target.id==='pkCol'||e.target.id==='pkSize'){
+      const o=state.postOv[sel.i]||(state.postOv[sel.i]={});
+      const c=$('pkCol').value, z=$('pkSize').value;
+      if(c) o.col=c; else delete o.col; if(z) o.size=z; else delete o.size;
+      if(!o.col&&!o.size) delete state.postOv[sel.i];
+      refresh();
+    } else if(e.target.id==='pkSegCol'){
+      const s=state.segs[sel.i]; if(e.target.value) s.color=e.target.value; else delete s.color;
+      renderSegs(); refresh();
+    }
+  });
+})();
 
 function resize(){
   const w=stage.clientWidth,h=stage.clientHeight;
@@ -740,41 +801,107 @@ function groupPieces(arr){
   arr.forEach(v=>{ const k=Math.round(v*1000); m.set(k,(m.get(k)||0)+1); });
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
+/* ================= Katalógové čísla (SKU) a zostavy ================= */
+const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
+const DEFAULT_RECIPES=[{"t": "stlpik_50x60", "sku": "FG/P50x60-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 50×60 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_50x60", "sku": "FG/KS50x60-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 50×60"}, {"t": "stlpik_50x60", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_60x60", "sku": "FG/P60x60-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 60×60 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_60x60", "sku": "FG/KS60x60-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 60×60"}, {"t": "stlpik_60x60", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_70x70", "sku": "FG/PRO70x70-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 70×70 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_70x70", "sku": "FG/KS70x70-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 70×70"}, {"t": "stlpik_70x70", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_80x80", "sku": "FG/PRO80x80-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 80×80 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_80x80", "sku": "FG/KS80x80-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 80×80"}, {"t": "stlpik_80x80", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "lamela_40", "sku": "FG/S20x40*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×40, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "lamela_100", "sku": "FG/S20x100*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×100, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "lamela_120", "sku": "FG/S20x120*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×120, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "zaluzia_105", "sku": "FG/L1R20x105*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Oválna žalúzia 20×105, tyč 6 m"}, {"t": "zaluzia_120", "sku": "FG/L2S20x120*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Žalúzia 20×120, tyč 6 m"}, {"t": "adapter20", "sku": "FG/AS20-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Adaptér MODEL 20PRO, tyč 6 m"}, {"t": "adapter20", "sku": "FG/CA40x34-{F}", "q": 2, "rule": "na_rez", "extra": "ANO", "fb": "cap20", "nm": "Krytka adaptéra MODEL 20PRO (2 ks na každý nastrihnutý kus)"}, {"t": "adapter20", "sku": "FG/SKRUTKA-A2-4,2X22", "q": 8, "rule": "na_rez", "extra": "ANO", "fb": "screw", "nm": "ODHAD kat. čísla: nerezová skrutka A2 4,2×22 (8 ks na kus adaptéra)"}, {"t": "adapter40", "sku": "FG/AL40-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Adaptér MODEL40, tyč 6 m"}, {"t": "adapter40", "sku": "FG/CA60x40-{F}", "q": 2, "rule": "na_rez", "extra": "ANO", "fb": "cap40", "nm": "Krytka adaptéra MODEL 40 (2 ks na každý nastrihnutý kus)"}, {"t": "adapter40", "sku": "FG/SKRUTKA-A2-4,2X22", "q": 8, "rule": "na_rez", "extra": "ANO", "fb": "screw", "nm": "ODHAD kat. čísla: nerezová skrutka A2 4,2×22 (8 ks na kus adaptéra)"}, {"t": "krycia_lista", "sku": "FG/A2F20x14-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock krycia lišta adaptéra, tyč 6 m"}, {"t": "krycia_30", "sku": "FG/PC20x8-30*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Úzka dištančná krycia lišta, medzera 30 mm"}, {"t": "krycia_20", "sku": "FG/FC20-20*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 20 mm"}, {"t": "krycia_50", "sku": "FG/FC20-50*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 50 mm"}, {"t": "krycia_100", "sku": "FG/FC20-100*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 100 mm"}, {"t": "branka", "sku": "FG/ZAVES-M20", "q": 2, "rule": "na_kus", "extra": "ANO", "fb": "hinge", "nm": "ODHAD kat. čísla: záves nastaviteľný dlhý Zn M20 (2 ks na bránku)"}, {"t": "brana_kridlova", "sku": "FG/ZAVES-M20", "q": 4, "rule": "na_kus", "extra": "ANO", "fb": "hinge", "nm": "ODHAD kat. čísla: záves nastaviteľný dlhý Zn M20 (4 ks na bránu)"}, {"t": "brana_posuvna", "sku": "FG/DORAZ-PROFIL", "q": 1, "rule": "na_kus", "extra": "ANO", "fb": "stopProfile", "nm": "ODHAD kat. čísla: dorazový profil posuvnej brány"}, {"t": "brana_posuvna", "sku": "FG/KLADKA-D42", "q": 2, "rule": "na_kus", "extra": "ANO", "fb": "guideRoller", "nm": "ODHAD kat. čísla: vodiaca kladka D42 (2 ks)"}];
+
+let SKUCAT={}, RECIPES=null;
+const nk=t=>String(t||'').toUpperCase().replace(/\s+/g,'');
+const skuOn=()=>Object.keys(SKUCAT).length>0;
+const recs=()=>RECIPES||DEFAULT_RECIPES;
+const skuLen=sku=>{ const m=/-(\d{3,5})-/.exec(sku); return m?+m[1]:0; };
+function skuFindAll(tpl,cid){
+  const codes=tpl.includes('{F}')?(COLCODE[cid]||['']):[''];
+  const out=[];
+  for(const c of codes){
+    const t=nk(tpl.replace('{F}',c)).replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*');
+    const re=new RegExp('^'+t+'$');
+    Object.keys(SKUCAT).forEach(k=>{ if(re.test(k)) out.push(SKUCAT[k]); });
+    if(out.length) break;
+  }
+  return out;
+}
+/* nájde položku; ak presná dĺžka chýba, vezme najdlhšiu a cenu prepočíta pomerne */
+function skuFind(tpl,cid,wantMm){
+  let list=skuFindAll(tpl,cid), exact=true;
+  if(!list.length && /-\d{3,5}-/.test(tpl)){ list=skuFindAll(tpl.replace(/-\d{3,5}-/,'-*-'),cid); exact=false; }
+  if(!list.length) return null;
+  const ex=wantMm?list.find(x=>x.len===wantMm):null;
+  if(ex) return {item:ex,exact:true};
+  list.sort((a,b)=>b.len-a.len);
+  return {item:list[0],exact:exact&&(!wantMm||!list[0].len)};
+}
+const unitP=(it,wantMm)=> (it.len&&wantMm)? it.p/it.len*wantMm : it.p;
+function saveSku(){ try{ localStorage.setItem('umakov_catalog_v2',JSON.stringify(SKUCAT)); localStorage.setItem('umakov_recipes_v2',JSON.stringify(RECIPES)); }catch(_){} }
+function loadSku(){ try{ SKUCAT=JSON.parse(localStorage.getItem('umakov_catalog_v2')||'{}')||{}; RECIPES=JSON.parse(localStorage.getItem('umakov_recipes_v2')||'null'); }catch(_){ SKUCAT={}; RECIPES=null; } }
+loadSku();
 function computeBOM(){
   const C=CATALOG;
   const m40=state.model==='40';
   const lines=[];
-  const push=(name,qty,unit,price,term,est)=>{ if(qty>0) lines.push({name,qty,unit,price,term,est:!!est}); };
+  const SKU=skuOn(), miss=[], lenw=[], accMap=new Map();
+  const push=(name,qty,unit,price,term,est,x)=>{ if(qty>0) lines.push(Object.assign({name,qty,unit,price,term,est:!!est},x||{})); };
+  const mainP=(trig,cid,wantMm,fb)=>{
+    if(!SKU) return {price:fb};
+    const r=recs().find(x=>x.t===trig&&x.rule==='hlavny'); if(!r) return {price:fb,est:true};
+    const f=skuFind(r.sku,cid,wantMm);
+    if(!f){ miss.push(r.sku.replace('{F}',(COLCODE[cid]||[''])[0])); return {price:fb,est:true,miss:true}; }
+    if(f.item.len&&wantMm&&f.item.len!==wantMm&&!trig.startsWith('stlpik_')) lenw.push(`${f.item.sku}: v cenníku je len dĺžka ${f.item.len} mm, potrebná ${wantMm} mm – cena prepočítaná pomerne`);
+    return {price:unitP(f.item,wantMm),sku:f.item.sku,est:!f.exact&&!trig.startsWith('stlpik_'),sn:f.item.n};
+  };
+  const accFor=(trig,cid,b)=>{
+    if(!SKU) return;
+    recs().filter(r=>r.t===trig&&r.rule!=='hlavny').forEach(r=>{
+      if(r.extra==='ANO'&&!state.extras) return;
+      const qty=r.q*(r.rule==='na_kus'?b.ks:r.rule==='na_rez'?b.pieces:r.rule==='na_bm'?b.m:1);
+      if(!(qty>0)) return;
+      const f=skuFind(r.sku,cid,0), key=f?f.item.sku:r.sku.replace('{F}',(COLCODE[cid]||[''])[0]);
+      const e=accMap.get(key)||{name:(f&&f.item.n)||r.nm||key,sku:f?f.item.sku:null,tpl:key,qty:0,price:f?f.item.p:(r.fb?CATALOG[r.fb]:0),est:!f&&!!r.fb,miss:!f};
+      e.qty+=qty; accMap.set(key,e);
+    });
+  };
   const barLabel='tyč 6 m';
   const cn=id=>COLORS.find(c=>c.id===id);
   const pm=new Map();
   stats.postList.forEach(p=>{ const len=Math.ceil(p.len/0.05-1e-9)*0.05; const k=p.size+'|'+len.toFixed(2)+'|'+p.col; pm.set(k,(pm.get(k)||0)+1); });
   [...pm.entries()].sort().forEach(([k,n])=>{
     const [size,len,cid]=k.split('|');
-    push(`Hliníkový stĺpik ${size.replace('x','×')} mm, dĺžka ${fmt(+len)} m (${cn(cid).name})`, n,'ks', C.postPerM[size]*(+len), `hliníkový stĺpik ${size}`);
+    const pr=mainP('stlpik_'+size,cid,Math.round(+len*1000),C.postPerM[size]*(+len));
+    push(`Hliníkový stĺpik ${size.replace('x','×')} mm, dĺžka ${fmt(+len)} m (${cn(cid).name})`, n,'ks', pr.price, pr.sku||`hliníkový stĺpik ${size}`, pr.est, {sku:pr.sku,miss:pr.miss});
+    accFor('stlpik_'+size,cid,{ks:n,pieces:n,m:n*(+len)});
   });
   const sm=new Map(); stats.postList.forEach(p=>{ const k=p.size+'|'+p.col; sm.set(k,(sm.get(k)||0)+1); });
-  [...sm.entries()].sort().forEach(([k,n])=>{ const [size,cid]=k.split('|'); push(`Krytka stĺpika ${size.replace('x','×')} mm (${cn(cid).name})`,n,'ks',C.postCap,`krytka na hliníkový stĺpik ${size}`); });
-  push('Kotva M10 do betónu (4 ks na stĺpik)', stats.posts*4,'ks',C.anchor,'nerezová kotva M10');
+  if(!SKU) [...sm.entries()].sort().forEach(([k,n])=>{ const [size,cid]=k.split('|'); push(`Krytka stĺpika ${size.replace('x','×')} mm (${cn(cid).name})`,n,'ks',C.postCap,`krytka na hliníkový stĺpik ${size}`); });
+  if(!SKU) push('Kotva M10 do betónu (4 ks na stĺpik)', stats.posts*4,'ks',C.anchor,'nerezová kotva M10');
   Object.entries(stats.byColor).forEach(([cid,b])=>{
     if(!b.slat.length) return;
     const col=cn(cid), k=col.decor?C.decorFactor:1;
     const nb=packBars(b.slat), na=packBars(b.adapter), nAd=b.adapter.length;
+    const fx=(trig,fb,m)=>{ const pr=mainP(trig,cid,6000,fb); return pr; };
+    const tot=b.adapter.reduce((x,y)=>x+y,0);
+    const bsk=(pr,t)=>pr.sku||t;
     if(m40){
-      const bw=state.bladeW;
+      const bw=state.bladeW, tg=bw===105?'zaluzia_105':'zaluzia_120';
+      const p1=mainP(tg,col.id,6000,C.louvreBars[bw]*k);
       push(bw===105?`Hliníková oválna žalúzia 20×105 (FG/L1R20x105), ${col.name}, ${barLabel}`:`Hliníková plotová žalúzia 20×120 (FG/L2S20x120), ${col.name}, ${barLabel}`,
-        nb,'ks',C.louvreBars[bw]*k, bw===105?'oválna plotová žalúzia 20x105':'plotová žalúzia 20x120');
-      push(`Adaptér MODEL40 pre 40 mm výplne a žalúzie (FG/AL40), ${col.name}, ${barLabel}`, na,'ks',C.adapter40Bar6m,'hliníkový plotový adaptér MODEL40');
-      push(`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`, na,'ks',C.coverStrip6m,'click-lock krycia lišta adaptéra');
+        nb,'ks',p1.price, bsk(p1,bw===105?'oválna plotová žalúzia 20x105':'plotová žalúzia 20x120'),p1.est,{sku:p1.sku,miss:p1.miss});
+      const p2=mainP('adapter40',col.id,6000,C.adapter40Bar6m);
+      push(`Adaptér MODEL40 pre 40 mm výplne a žalúzie (FG/AL40), ${col.name}, ${barLabel}`, na,'ks',p2.price,bsk(p2,'hliníkový plotový adaptér MODEL40'),p2.est,{sku:p2.sku,miss:p2.miss});
+      accFor('adapter40',col.id,{ks:na,pieces:nAd,m:tot});
+      const p3=mainP('krycia_lista',col.id,6000,C.coverStrip6m);
+      push(`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`, na,'ks',p3.price,bsk(p3,'click-lock krycia lišta adaptéra'),p3.est,{sku:p3.sku,miss:p3.miss});
     } else {
       const w=state.slatW, g=state.gap20;
-      push(`Hliníková lamela 20×${w} (FG/S20x${w}), ${col.name}, ${barLabel}`, nb,'ks',C.slatBars[w]*k,'hliníková lamela 20x'+w);
-      push(`Adaptér MODEL 20PRO pre 20 mm výplne (FG/AS20), ${col.name}, ${barLabel}`, na,'ks',C.adapter20Bar6m,'hliníkový plotový adaptér MODEL 20PRO');
-      if(g===0) push(`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`, na,'ks',C.coverStrip6m,'click-lock krycia lišta adaptéra');
-      else if(g===30) push(`Úzka dištančná krycia lišta, medzera 30 mm (FG/PC20x8-30), ${col.name}, ${barLabel}`, na,'ks',C.coverStrip6m,'FG/PC20x8-30',true);
-      else push(`Click-lock dištančná krycia lišta, medzera ${g} mm (FG/FC20-${g}), ${col.name}, ${barLabel}`, na,'ks',C.coverStrip6m,'FG/FC20-'+g,true);
+      const p1=mainP('lamela_'+w,col.id,6000,C.slatBars[w]*k);
+      push(`Hliníková lamela 20×${w} (FG/S20x${w}), ${col.name}, ${barLabel}`, nb,'ks',p1.price,bsk(p1,'hliníková lamela 20x'+w),p1.est,{sku:p1.sku,miss:p1.miss});
+      const p2=mainP('adapter20',col.id,6000,C.adapter20Bar6m);
+      push(`Adaptér MODEL 20PRO pre 20 mm výplne (FG/AS20), ${col.name}, ${barLabel}`, na,'ks',p2.price,bsk(p2,'hliníkový plotový adaptér MODEL 20PRO'),p2.est,{sku:p2.sku,miss:p2.miss});
+      accFor('adapter20',col.id,{ks:na,pieces:nAd,m:tot});
+      const ct=g===0?'krycia_lista':'krycia_'+g, p3=mainP(ct,col.id,6000,C.coverStrip6m);
+      const cname=g===0?`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`:g===30?`Úzka dištančná krycia lišta, medzera 30 mm (FG/PC20x8-30), ${col.name}, ${barLabel}`:`Click-lock dištančná krycia lišta, medzera ${g} mm (FG/FC20-${g}), ${col.name}, ${barLabel}`;
+      push(cname, na,'ks',p3.price,bsk(p3,g===0?'click-lock krycia lišta adaptéra':g===30?'FG/PC20x8-30':'FG/FC20-'+g),g===0?p3.est:true,{sku:p3.sku,miss:p3.miss});
     }
-    if(state.extras && nAd>0){
+    if(!SKU && state.extras && nAd>0){
       const caps=nAd*2;
       push(m40?`Krytka adaptéra MODEL 40 (FG/CA60x40), ${col.name}, horný a spodný koniec`:`Krytka adaptéra MODEL 20PRO (FG/CA40x34), ${col.name}, horný a spodný koniec`,
         caps,'ks',m40?C.cap40:C.cap20, m40?'hliníková krytka adaptéra model 40':'hliníková krytka adaptéra MODEL 20PRO', true);
@@ -785,24 +912,32 @@ function computeBOM(){
   stats.wicket.forEach(s=>{
     const H=segH(s), cname=cn(colOf(s)).name;
     push(`Hliníková bránka ${fmt1(s.len)}×${fmt1(H)} m, ${cname}`,1,'set',C.wicketPerM*s.len*Math.max(.6,H/C.wicketRefH)*gf,'hliníková jednokrídlová bránka');
+    accFor('branka',colOf(s),{ks:1,pieces:1,m:s.len});
     push(`Zámok + kľučky k bránke`,1,'set',C.lockSet,'zámok brány kľučka');
   });
   stats.slide.forEach(s=>{
     const H=segH(s), cname=cn(colOf(s)).name;
     push(`Hliníková samonosná posuvná brána ${fmt1(s.len)}×${fmt1(H)} m, ${cname}`,1,'set',C.slidePerM*s.len*Math.max(.6,H/C.slideRefH)*gf,'hliníková samonosná posuvná brána');
+    accFor('brana_posuvna',colOf(s),{ks:1,pieces:1,m:s.len});
     if(s.motor) push(`Pohon posuvnej brány (set s ovládačmi)`,1,'set',C.motorSlide,'pohon posuvnej brány');
   });
   stats.swing.forEach(s=>{
     const H=segH(s), cname=cn(colOf(s)).name;
     push(`Hliníková dvojkrídlová brána ${fmt1(s.len)}×${fmt1(H)} m, ${cname}`,1,'set',C.swingPerM*s.len*Math.max(.6,H/C.swingRefH)*gf,'hliníková dvojkrídlová brána');
+    accFor('brana_kridlova',colOf(s),{ks:1,pieces:1,m:s.len});
     if(s.motor) push(`Pohon krídlovej brány (set 2 ks, s ovládačmi)`,1,'set',C.motorSwing,'pohon krídlovej brány');
     push(`Zámok / zástrč krídlovej brány`,1,'ks',C.lockSet,'zámok brány zástrč');
   });
-  if(state.extras){
+  if(state.extras && !SKU){
     push('Záves nastaviteľný dlhý Zn M20', stats.wicket.length*2+stats.swing.length*4,'ks',C.hinge,'pant nastaviteľný dlhý Zn M20', true);
     push('Dorazový profil posuvnej brány', stats.slide.length,'ks',C.stopProfile,'hliníkový dorazový profil brány', true);
     push('Vodiaca kladka D42 posuvnej brány', stats.slide.length*2,'ks',C.guideRoller,'kladka vodiaca D42', true);
   }
+  if(SKU){
+    accMap.forEach(e=>{ const qty=Math.ceil(e.qty-1e-9); if(e.miss) miss.push(e.tpl);
+      push(e.name+(e.sku?'':' (kat. číslo nie je v cenníku)'),qty,'ks',e.price,e.sku||e.tpl,e.est,{sku:e.sku,miss:e.miss}); });
+  }
+  window.__missing=[...new Set(miss)]; window.__lenwarn=[...new Set(lenw)];
   return lines;
 }
 function cutPlan(){
@@ -819,7 +954,7 @@ function renderBOM(){
   let sum=0;
   const rows=lines.map(l=>{
     const t=l.qty*l.price; sum+=t;
-    return `<tr><td><a href="${q(l.term)}" target="_blank" rel="noopener">${l.name}</a>${l.est?' *':''}</td><td class="n">${l.qty} ${l.unit}</td><td class="n">${fmt(t)} €</td></tr>`;
+    return `<tr><td><a href="${l.sku?'https://umakov.sk/search?q='+encodeURIComponent(l.sku):q(l.term)}" target="_blank" rel="noopener">${l.name}</a>${l.est?' *':''}${l.sku?`<br><small style="color:var(--mut)">${l.sku}</small>`:''}</td><td class="n">${l.qty} ${l.unit}</td><td class="n">${fmt(t)} €</td></tr>`;
   }).join('');
   const vat=sum*CATALOG.vat;
   $('bom').innerHTML = `
@@ -831,15 +966,19 @@ function renderBOM(){
   const nc=Object.keys(customPrices).length;
   $('priceNote').textContent = nc ? `Používa sa vlastný cenník (${nc} upravených položiek).` : '';
   const cuts=cutPlan();
-  const orderRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
+  const orderRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}${l.sku?`<br><small style="color:var(--mut)">${l.sku}</small>`:''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
   const hasEst=lines.some(l=>l.est);
+  const missing=window.__missing||[], lenwarn=window.__lenwarn||[];
   $('order').innerHTML = lines.length ? `
     <table><thead><tr><th>Položka</th><th class="n">Počet</th></tr></thead><tbody>${orderRows}</tbody></table>
     ${cuts.length?`<div class="note"><b>Rezný plán</b> (rez 4 mm, výpočet z reálnych rozmerov polí):<br>${cuts.join('<br>')}</div>`:''}
+    ${skuOn()?'<div class="note">Pozor na dĺžky: ceny v cenníku závisia od dĺžky kusu (napr. 6000 mm tyč alebo 120 mm kus). Stránka berie z katalógu dĺžku podľa katalógového čísla; stĺpiky sa režú zo 6 m kusu a cena sa počíta pomerne k potrebnej dĺžke.</div>':''}
+    ${lenwarn.length?`<div class="warn">${lenwarn.slice(0,8).join('<br>')}</div>`:''}
+    ${missing.length?`<div class="warn">Tieto katalógové čísla sa v cenníku nenašli (cena je odhad alebo 0): ${missing.slice(0,12).join(', ')}${missing.length>12?' …':''}</div>`:''}
     ${hasEst?'<div class="note">* Množstvo alebo cena je odhad – overte u predajcu (najmä, či nie je súčasťou setu brány).</div>':''}
     <div class="note">Posuvné a krídlové brány a bránky sú v súpise ako hotové sety s uvedenými rozmermi. Stĺpiky sú predĺžené o 0,5 m do základu.</div>`
     : '<div class="note">Pridajte aspoň jeden prvok.</div>';
-  window.__bomText = 'SÚPIS MATERIÁLU\n' + lines.map(l=>`${l.name}${l.est?' *':''} – ${l.qty} ${l.unit}`).join('\n')
+  window.__bomText = 'SÚPIS MATERIÁLU\n' + lines.map(l=>`${l.sku?'['+l.sku+'] ':''}${l.name}${l.est?' *':''} – ${l.qty} ${l.unit}`).join('\n')
     + (cuts.length?'\n\nREZNÝ PLÁN\n'+cuts.join('\n'):'')
     + (hasEst?'\n\n* množstvo alebo cena je odhad – overiť':'')
     + `\n\nOrientačne bez DPH: ${fmt(sum)} €, s DPH: ${fmt(sum+vat)} €`;
@@ -868,7 +1007,7 @@ function renderWarns(){
   if(state.model==='20' && state.gap20===0 && Hmax>1.8) w.push('Plná výplň vyššieho plotu zachytáva viac vetra – dimenzujte stĺpiky a základy.');
   if(state.model==='40'){
     const vis=(state.bladeW/1000*Math.sin(TILT)+BLADE_T*Math.cos(TILT))*1000;
-    if(state.gap40>vis*1.02) w.push(`Pri sklone 45° a rozostupe ${state.gap40} mm zostávajú medzi žalúziami škáry (lamela zakrýva ≈ ${Math.round(vis)} mm). Pre nepriehľadný plot zmenšite rozostup.`);
+    if(state.lap==='open') w.push(`Model 40 neprekrývajúci: medzi žalúziami zostáva škára ≈ ${Math.round(pitch40()-vis)} mm (plot je priehľadný). Pre súkromie zvoľte prekrývajúci.`);
   }
   $('warns').innerHTML = w.map(t=>`<div class="warn">${t}</div>`).join('');
 }
@@ -890,7 +1029,7 @@ function buildInquiry(){
     return d;
   });
   const fill = state.model==='40'
-    ? `Model 40 – žalúzie ${state.bladeW===105?'oválne 20×105':'20×120'}, sklon 45°, rozostup ≈ ${state.gap40} mm, ${state.orient==='h'?'horizontálne':'vertikálne'}`
+    ? `Model 40 – žalúzie ${state.bladeW===105?'oválne 20×105':'20×120'}, sklon 45°, ${state.lap==='open'?'neprekrývajúce sa':'prekrývajúce sa'} (rozostup ≈ ${pitch40()} mm), ${state.orient==='h'?'horizontálne':'vertikálne'}`
     : `Model 20 – lamely 20×${state.slatW}, ${state.gap20===0?'bez medzery':'medzera '+state.gap20+' mm'}, ${state.orient==='h'?'horizontálne':'vertikálne'}`;
   const cuts=cutPlan();
   return `Dobrý deň,
@@ -906,7 +1045,7 @@ Farba stĺpikov: ${state.postColor==='same'?'rovnaká ako výplň':COLORS.find(c
 Stĺpiky: ${state.post.replace('x','×')} mm (50×60 len do 1,0 m, vyššie 70×70)
 
 SÚPIS:
-${lines.map(l=>`- ${l.name}${l.est?' *':''}: ${l.qty} ${l.unit}`).join('\n')}
+${lines.map(l=>`- ${l.sku?'['+l.sku+'] ':''}${l.name}${l.est?' *':''}: ${l.qty} ${l.unit}`).join('\n')}
 ${cuts.length?'\nREZNÝ PLÁN:\n'+cuts.join('\n')+'\n':''}
 * odhad množstva – prosím o overenie
 Orientačná cena z konfigurátora: ${fmt(window.__sum[0])} € bez DPH, ${fmt(window.__sum[1])} € s DPH.
@@ -948,7 +1087,7 @@ function renderSegs(){
   }).join('');
 }
 function refresh(){ build(); renderBOM(); renderWarns(); renderReport(); }
-function structural(){ renderSegs(); refresh(); }
+function structural(){ state.postOv={}; sel=null; showPick(); renderSegs(); refresh(); }
 
 $('segs').addEventListener('input',e=>{
   const el=e.target, i=+el.dataset.i, f=el.dataset.f; if(isNaN(i)||!f) return;
@@ -1004,16 +1143,16 @@ function syncGap(){
   $('slatWrap').hidden=m40; $('bladeWrap').hidden=!m40;
   $('m20wrap').hidden=m40; $('m40wrap').hidden=!m40;
   $('slatW').value=state.slatW; $('bladeW').value=state.bladeW; $('gap20').value=state.gap20;
-  $('gapNum').value=state.gap40;
+  $('lapSel').value=state.lap; $('pitchInfo').textContent='≈ '+pitch40()+' mm';
 }
 $('height').oninput=e=>{state.height=+e.target.value;syncLabels();renderSegs();refresh();};
 $('post').onchange=e=>{state.post=e.target.value;refresh();};
 $('model').onchange=e=>{state.model=e.target.value;syncGap();refresh();};
 $('orient').onchange=e=>{state.orient=e.target.value;refresh();};
 $('slatW').onchange=e=>{state.slatW=+e.target.value;refresh();};
-$('bladeW').onchange=e=>{state.bladeW=+e.target.value;refresh();};
+$('bladeW').onchange=e=>{state.bladeW=+e.target.value;$('pitchInfo').textContent='≈ '+pitch40()+' mm';refresh();};
 $('gap20').onchange=e=>{state.gap20=+e.target.value;refresh();};
-$('gapNum').oninput=e=>{const v=parseFloat(e.target.value); if(!(v>0)) return; state.gap40=Math.min(Math.max(v,40),200); refresh();};
+$('lapSel').onchange=e=>{state.lap=e.target.value==='open'?'open':'over'; $('pitchInfo').textContent='≈ '+pitch40()+' mm'; refresh();};
 $('extras').onchange=e=>{state.extras=e.target.checked;refresh();};
 $('colors').innerHTML=COLORS.map(c=>`<button data-c="${c.id}"><i style="background:${c.hex}"></i>${c.name}</button>`).join('');
 $('postColor').innerHTML='<option value="same">rovnaká ako výplň</option>'+COLORS.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
@@ -1040,19 +1179,20 @@ $('mkInq').onclick=()=>{
 $('copyInq').onclick=()=>{ if(!$('inq').value) $('mkInq').click(); $('inq').select(); copyText($('inq').value,$('inqMsg'),'Dopyt skopírovaný.'); };
 
 /* ===== uloženie / načítanie konfigurácie ===== */
-const CFG_KEYS=['height','post','model','orient','slatW','bladeW','gap20','gap40','color','postColor','start','extras','segs'];
+const CFG_KEYS=['height','post','model','orient','slatW','bladeW','gap20','lap','color','postColor','postOv','start','extras','segs'];
 function encodeCfg(){ const o={v:1}; CFG_KEYS.forEach(k=>o[k]=state[k]); return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
 function applyCfg(o){
   if(!o || typeof o!=='object') throw new Error('bad');
   const num=(v,min,max,d)=>{v=parseFloat(v);return isNaN(v)?d:Math.min(Math.max(v,min),max);};
   state.height=num(o.height,0.8,2.2,state.height);
   if(['50x60','60x60','70x70','80x80'].includes(o.post)) state.post=o.post;
+  state.postOv={}; if(o.postOv&&typeof o.postOv==='object') Object.keys(o.postOv).forEach(k=>{ const v=o.postOv[k]||{}; if(!/^\d+$/.test(k)) return; const r={}; if(COLORS.some(c=>c.id===v.col)) r.col=v.col; if(['50x60','60x60','70x70','80x80'].includes(v.size)) r.size=v.size; if(r.col||r.size) state.postOv[k]=r; });
   if(['20','40'].includes(o.model)) state.model=o.model;
   if(['h','v'].includes(o.orient)) state.orient=o.orient;
   if([40,100,120].includes(+o.slatW)) state.slatW=+o.slatW;
   if([105,120].includes(+o.bladeW)) state.bladeW=+o.bladeW;
   if([0,20,30,50,100].includes(+o.gap20)) state.gap20=+o.gap20;
-  state.gap40=num(o.gap40,40,200,state.gap40);
+  if(['over','open'].includes(o.lap)) state.lap=o.lap;
   if(COLORS.some(c=>c.id===o.color)) state.color=o.color;
   state.postColor=(o.postColor==='same'||COLORS.some(c=>c.id===o.postColor))?o.postColor:'same';
   if([0,-90,90,180].includes(+o.start)) state.start=+o.start;
@@ -1111,26 +1251,81 @@ function findItem(key){
   const n=normKey(key); if(!n) return null;
   return PRICE_ITEMS.find(it=>it.k===n) || PRICE_ITEMS.find(it=>(it.a||[]).some(a=>n.startsWith(a)||a.startsWith(n)&&n.length>6)) || null;
 }
-function importPrices(text){
-  const lines=String(text).replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(Boolean);
-  if(!lines.length){ $('priceMsg').textContent='Nič na načítanie.'; return; }
-  const delim = lines[0].includes(';')?';':(lines[0].includes('\t')?'\t':',');
+const nd=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const splitRows=text=>{
+  const lines=String(text).replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(l=>l&&!/^[;,\t\s]*$/.test(l));
+  if(!lines.length) return {rows:[],h:[]};
+  const delim=lines[0].includes(';')?';':(lines[0].includes('\t')?'\t':',');
+  const rows=lines.map(l=>l.split(delim).map(x=>x.replace(/^"|"$/g,'').trim()));
+  return {rows,h:rows[0].map(nd)};
+};
+const SKU_RE=/^[A-Za-z]{1,6}\/[^\s;]+/;
+function importCatalog(rows,h){
+  const idx=names=>h.findIndex(c=>names.includes(c));
+  let ik=idx(['katalogovecislo','kod','kodproduktu','sku','kluc','key','katalogcislo','cislo']);
+  let inm=idx(['nazov','name','popis','nazovproduktu']);
+  let ip=h.findIndex(c=>c.startsWith('cena')&&c.includes('bezdph')); if(ip<0) ip=h.findIndex(c=>c.startsWith('cena')||c.startsWith('price'));
+  let start=1;
+  if(ik<0&&ip<0){ start=0; ik=0; inm=rows[0].length>2?1:-1; ip=rows[0].length-1; }
+  if(ik<0) ik=0; if(ip<0) ip=rows[0].length-1;
+  let ok=0, bad=0;
+  for(let i=start;i<rows.length;i++){
+    const c=rows[i], sku=(c[ik]||'').trim(); if(!sku) continue;
+    const p=toNum(c[ip]);
+    if(!isFinite(p)||p<0){ bad++; continue; }
+    SKUCAT[nk(sku)]={sku:sku.replace(/\s+/g,''),n:inm>=0?(c[inm]||''):'',p,len:skuLen(sku)}; ok++;
+  }
+  return `Cenník: načítaných ${ok} katalógových čísel`+(bad?`, neplatná cena v ${bad} riadkoch`:'')+'.';
+}
+function importRecipes(rows,h){
+  const idx=names=>h.findIndex(c=>names.some(n=>c.startsWith(n)));
+  const it=idx(['prvok']), is=idx(['katalog','sablona','sku']), iq=idx(['mnozstvo','mnoz']), ir=idx(['pravidlo']), ie=idx(['lenpri','doplnk']), inm=idx(['popis','poznamka','nazov']);
+  if(it<0||is<0){ return 'Zostavy: chýba stĺpec „Prvok“ alebo „Katalógové číslo“.'; }
+  const ruleMap=t=>{ t=nd(t); if(t.startsWith('hlav')) return 'hlavny'; if(t.includes('rez')) return 'na_rez'; if(t.includes('bm')||t.includes('meter')) return 'na_bm'; if(t.startsWith('pev')) return 'pevne'; return 'na_kus'; };
+  const out=[];
+  for(let i=1;i<rows.length;i++){
+    const c=rows[i]; const t=nd(c[it]).replace(/^(.*)$/,x=>x); const sku=(c[is]||'').trim();
+    if(!t||!sku) continue;
+    const tr=String(c[it]).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,'_');
+    const rule=ir>=0?ruleMap(c[ir]):'na_kus';
+    const q=iq>=0&&c[iq]!==''?toNum(c[iq]):1;
+    out.push({t:tr,sku,q:isFinite(q)?q:1,rule,extra:ie>=0&&nd(c[ie]).startsWith('a')?'ANO':'NIE',fb:'',nm:inm>=0?(c[inm]||''):''});
+  }
+  if(!out.length) return 'Zostavy: nenašli sa žiadne riadky.';
+  RECIPES=out; return `Zostavy: načítaných ${out.length} riadkov (nahrádzajú predvolené).`;
+}
+function importText(text){
+  const {rows,h}=splitRows(text);
+  if(!rows.length) return 'Nič na načítanie.';
+  if(h.some(c=>c.startsWith('prvok'))&&h.some(c=>c.startsWith('pravidlo')||c.startsWith('mnoz'))) return importRecipes(rows,h);
+  const hasSkuHdr=h.some(c=>['katalogovecislo','kodproduktu','sku','kod'].includes(c));
+  const skuLike=rows.slice(hasSkuHdr?1:0,6).filter(r=>SKU_RE.test(r[0]||'')).length>=Math.min(2,rows.length-(hasSkuHdr?1:0));
+  if(hasSkuHdr||skuLike){
+    if(!rows.slice(1).some(r=>PRICE_ITEMS.some(it=>it.k===nk(r[0]).toLowerCase())) || skuLike) return importCatalog(rows,h);
+  }
+  // starý formát: kluc;cena (vlastné kľúče položiek)
   let keyIdx=0, priceIdx=-1, start=0;
-  const h=lines[0].split(delim).map(c=>normKey(c).replace(/["']/g,''));
-  const hk=h.findIndex(c=>['kluc','klúč','kod','kód','sku','key','kodproduktu'].includes(c));
-  const hp=h.findIndex(c=>['cena','price','cenabezdph','cena(bezdph)'].includes(c)||c.startsWith('cena'));
+  const hk=h.findIndex(c=>['kluc','key'].includes(c)), hp=h.findIndex(c=>c.startsWith('cena')||c==='price');
   if(hk>=0||hp>=0){ start=1; if(hk>=0) keyIdx=hk; if(hp>=0) priceIdx=hp; }
   let ok=0; const unknown=[], bad=[];
-  for(let i=start;i<lines.length;i++){
-    const c=lines[i].split(delim).map(x=>x.replace(/^"|"$/g,'').trim());
-    const pi = priceIdx>=0 ? priceIdx : c.length-1;
-    const it=findItem(c[keyIdx]);
+  for(let i=start;i<rows.length;i++){
+    const c=rows[i], pi=priceIdx>=0?priceIdx:c.length-1, it=findItem(c[keyIdx]);
     if(!it){ unknown.push(c[keyIdx]); continue; }
-    const v=toNum(c[pi]);
-    if(setPrice(it,v)) ok++; else bad.push(c[keyIdx]);
+    if(setPrice(it,toNum(c[pi]))) ok++; else bad.push(c[keyIdx]);
   }
-  savePrices(); renderPriceTable(); refresh();
-  $('priceMsg').textContent=`Načítaných cien: ${ok}.`+(unknown.length?` Nerozpoznané riadky: ${unknown.length} (napr. ${unknown.slice(0,3).join(', ')}).`:'')+(bad.length?` Neplatná cena: ${bad.slice(0,3).join(', ')}.`:'');
+  return `Načítaných cien: ${ok}.`+(unknown.length?` Nerozpoznané riadky: ${unknown.length} (napr. ${unknown.slice(0,3).join(', ')}).`:'')+(bad.length?` Neplatná cena: ${bad.slice(0,3).join(', ')}.`:'');
+}
+function finishImport(msgs){
+  savePrices(); saveSku(); renderPriceTable(); updateSkuInfo(); refresh();
+  $('priceMsg').textContent=msgs.join(' ');
+}
+function importPrices(text){ finishImport([importText(text)]); }
+function updateSkuInfo(){
+  const n=Object.keys(SKUCAT).length;
+  $('skuInfo').textContent = n ? `Katalóg: ${n} katalógových čísel · Zostavy: ${RECIPES?RECIPES.length+' vlastných riadkov':'predvolené'} · režim katalógových čísel je ZAPNUTÝ.` : 'Katalóg nie je nahraný – používajú sa vstavané orientačné ceny.';
+}
+function recipesText(){
+  return 'Prvok;Katalógové číslo (šablóna);Množstvo;Pravidlo;Len pri doplnkoch;Popis\n'+recs().map(r=>[r.t,r.sku,String(r.q).replace('.',','),{hlavny:'hlavný',na_kus:'na kus',na_rez:'na rez',na_bm:'na bm',pevne:'pevné'}[r.rule]||r.rule,r.extra,r.nm].join(';')).join('\n');
 }
 function priceTemplate(){
   return 'kluc;nazov;jednotka;cena\n'+PRICE_ITEMS.map(it=>`${it.k};${it.n};${it.u};${String(+getP(it).toFixed(4)).replace('.',',')}`).join('\n');
@@ -1152,18 +1347,22 @@ $('priceFile').onchange=async e=>{
     if(/\.xlsx?$/i.test(f.name)){
       if(!window.XLSX){ $('priceMsg').textContent='Excel knižnica sa nenačítala – ulož súbor ako CSV.'; return; }
       const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-      importPrices(XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{FS:';'}));
-    } else importPrices(await f.text());
+      const msgs=[];
+      wb.SheetNames.forEach(n=>{ if(/n[aá]vod|readme|info/i.test(n)) return; const m=importText(XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:';'})); msgs.push(`[${n}] ${m}`); });
+      finishImport(msgs);
+    } else finishImport([importText(await f.text())]);
   }catch(_){ $('priceMsg').textContent='Súbor sa nepodarilo prečítať.'; }
   e.target.value='';
 };
+$('recTpl').onclick=()=>{ $('priceText').value=recipesText(); $('priceMsg').textContent='Zostavy sú v poli. Uprav ich v Exceli (list „Zostavy“) a nahraj naspäť.'; };
+$('skuClear').onclick=()=>{ SKUCAT={}; RECIPES=null; saveSku(); updateSkuInfo(); refresh(); $('priceMsg').textContent='Katalóg a zostavy vymazané, používajú sa vstavané ceny.'; };
 (function loadSaved(){
   try{
     const o=JSON.parse(localStorage.getItem(LS_KEY)||'{}');
     Object.keys(o).forEach(k=>{ const it=PRICE_ITEMS.find(x=>x.k===k); if(it) setPrice(it,+o[k]); });
   }catch(_){}
 })();
-renderPriceTable();
+renderPriceTable(); updateSkuInfo();
 
 /* ================= Výkres: pôdorys, rozvinutý pohľad, súpis ================= */
 const hexOf=id=>COLORS.find(c=>c.id===id).hex;
@@ -1264,7 +1463,7 @@ function renderReport(){
   const lines=computeBOM(), cuts=cutPlan();
   const col=COLORS.find(c=>c.id===state.color);
   const fill = state.model==='40'
-    ? `Model 40 – žalúzie ${state.bladeW===105?'oválne 20×105':'20×120'}, sklon 45°, rozostup ≈ ${state.gap40} mm`
+    ? `Model 40 – žalúzie ${state.bladeW===105?'oválne 20×105':'20×120'}, sklon 45°, ${state.lap==='open'?'neprekrývajúce sa':'prekrývajúce sa'} (rozostup ≈ ${pitch40()} mm)`
     : `Model 20 – lamely 20×${state.slatW}, ${state.gap20===0?'bez medzery':'medzera '+state.gap20+' mm'}`;
   const pc = state.postColor==='same' ? 'rovnaká ako výplň' : COLORS.find(c=>c.id===state.postColor).name;
   const segRows=L.arr.map(sp=>{
@@ -1276,7 +1475,7 @@ function renderReport(){
     if(s.type==='swing') notes.push(s.motor?'s pohonom':'bez pohonu');
     return `<tr><td>${sp.i+1}</td><td>${SEG_TYPES[s.type].name}</td><td class="n">${fmt1(s.len)} m</td><td class="n">${fmt1(sp.H)} m</td><td>${COLORS.find(c=>c.id===colOf(s)).name}</td><td>${notes.join(', ')}</td></tr>`;
   }).join('');
-  const matRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
+  const matRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}${l.sku?`<br><small style="color:var(--mut)">${l.sku}</small>`:''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
   const price = $('showPrice').checked && window.__sum ? `<p><b>Orientačná cena:</b> ${fmt(window.__sum[0])} € bez DPH, ${fmt(window.__sum[1])} € s DPH.</p>` : '';
   $('report').innerHTML=`
     <div class="rh"><h3>Hliníkové oplotenie – výkres a súpis</h3><div>${new Date().toLocaleDateString('sk-SK')}</div></div>
