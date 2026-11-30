@@ -556,9 +556,19 @@ let customPrices={};
 const SEG_TYPES = {
   fence:  {name:'Plot',               min:0.5, max:30,  def:3},
   wicket: {name:'Bránka',             min:0.8, max:1.5, def:1.0},
-  slide:  {name:'Brána posuvná',      min:2.5, max:6,   def:4},
+  slide:  {name:'Brána posuvná',      min:2.5, max:12,  def:4},
   swing:  {name:'Brána dvojkrídlová', min:2.5, max:6,   def:4}
 };
+/* posuvná brána: s.len = celková dĺžka (otvor + múr), s.wall = múr na strane otvárania, otvor = s.len − s.wall */
+const gOpen=s=>s&&s.type==='slide'?Math.max(0.5,Math.round((s.len-(s.wall||0))*100)/100):(s?s.len:0);
+function setSlide(s,f,v){
+  v=parseFloat(v); if(!(v>=0)) return false;
+  const W=s.wall||0, O=gOpen(s);
+  if(f==='open'){ if(!(v>=0.5)) return false; s.len=Math.round((v+W)*100)/100; }
+  else if(f==='wall'){ const w=Math.min(Math.max(v,0),6); if(w>0) s.wall=Math.round(w*100)/100; else delete s.wall; s.len=Math.round((O+w)*100)/100; }
+  else if(f==='len'){ s.len=Math.round(Math.max(v,W+0.5)*100)/100; }
+  s.len=Math.min(s.len,12); return true;
+}
 const PRESETS = {
   straight:{start:0, segs:[{type:'fence',len:4},{type:'wicket',len:1,hinge:'L'},{type:'fence',len:3},{type:'slide',len:4,dir:1,motor:true}]},
   L:{start:-90, segs:[{type:'fence',len:8},{type:'fence',len:3,turn:1},{type:'wicket',len:1,hinge:'L'},{type:'fence',len:2},{type:'slide',len:4,dir:-1,motor:true}]},
@@ -894,16 +904,22 @@ function build(){
       stats.swing.push(s);
     }
     else if(s.type==='slide'){
-      const w=x1-x0-0.02, h=H-clear-0.04;
+      const W=Math.min(s.wall||0,len-0.5), sx0=(W>0&&s.dir<0)?W:x0, sx1=(W>0&&s.dir>0)?len-W:x1;
+      if(W>0){
+        const wx=s.dir>0?len-W:0, concrete=mkMat('#a7a49c',{metalness:0,roughness:.95});
+        box(sg, wx,e0,-(pb/2+0.35), W,H,0.25, concrete);
+        box(sg, wx-0.02,e0+H,-(pb/2+0.37), W+0.04,0.05,0.29, concrete);
+      }
+      const w=sx1-sx0-0.02, h=H-clear-0.04;
       curPieces=[]; const leaf=makeLeaf(w,h,frameMat,fillMat,gateN(H)); stats.gateFill.set(s,{leaves:1,lens:curPieces.slice(),n:gateN(H)}); curPieces=null;
       const g=new THREE.Group();
-      g.position.set(x0+0.01,e0+clear+0.02,-(pb/2+0.045));
+      g.position.set(sx0+0.01,e0+clear+0.02,-(pb/2+0.045));
       g.add(leaf);
       const trackLen = w*2;
-      box(sg, s.dir>0 ? x0 : x1-trackLen, e0,-(pb/2+0.07), trackLen,0.025,0.05, mkMat('#555a60'));
+      box(sg, s.dir>0 ? sx0 : sx1-trackLen, e0,-(pb/2+0.07), trackLen,0.025,0.05, mkMat('#555a60'));
       sg.add(g);
       const dir=s.dir>0?1:-1;
-      animators.push(o=>{ g.position.x = x0+0.01 + dir*o*(w+0.02); });
+      animators.push(o=>{ g.position.x = sx0+0.01 + dir*o*(w+0.02); });
       stats.slide.push(s);
     }
   });
@@ -1062,7 +1078,7 @@ function showPick(){
     const s=state.segs[sel.i]; if(!s){ sel=null; el.style.display='none'; return; }
     const T=SEG_TYPES[s.type], H=segH(s), i=sel.i;
     let h=`<b>Prvok ${i+1} – ${T.name}</b> <button data-x="1" title="Zavrieť">✕</button>
-      <label>Dĺžka (m)</label>
+      <label>${s.type==='slide'?'Celková dĺžka brány (m)':'Dĺžka (m)'}</label>
       <div class="stepper"><button data-step="-0.5">−</button><input type="number" inputmode="decimal" data-sf="len" step="0.1" min="${T.min}" max="${T.max}" value="${s.len}"><button data-step="0.5">+</button></div>
       <label>Výška (m)</label>
       <input type="number" inputmode="decimal" data-sf="h" step="0.05" min="0.5" max="3" value="${+H.toFixed(2)}">
@@ -1074,6 +1090,8 @@ function showPick(){
     if(s.type==='fence') h+=`<label>Uchytenie polí</label><select data-sf="mount"><option value="" ${s.mount!=='wall'?'selected':''}>na stĺpikoch</option><option value="wall" ${s.mount==='wall'?'selected':''}>do tvárnic (len adaptér)</option></select>`;
     if(s.type==='fence') h+=`<label>Svah (cm)</label><input type="number" inputmode="decimal" data-sf="rise" step="5" min="-150" max="150" value="${Math.round((s.rise||0)*100)}">`;
     if(s.type==='wicket') h+=`<label>Záves</label><select data-sf="hinge"><option value="L" ${s.hinge!=='R'?'selected':''}>vľavo</option><option value="R" ${s.hinge==='R'?'selected':''}>vpravo</option></select>`;
+    if(s.type==='slide') h+=`<label>Dĺžka otvoru (m)</label><input type="number" inputmode="decimal" data-sf="open" step="0.1" min="0.5" value="${gOpen(s)}">
+      <label>Múr na strane otvárania (m)</label><input type="number" inputmode="decimal" data-sf="wall" step="0.1" min="0" max="6" value="${s.wall||0}">`;
     if(s.type==='slide') h+=`<label>Otváranie</label><select data-sf="dir"><option value="1" ${s.dir>0?'selected':''}>doprava</option><option value="-1" ${s.dir<0?'selected':''}>doľava</option></select>`;
     if(s.type==='slide'||s.type==='swing') h+=`<label class="chk"><input type="checkbox" data-sf="motor" ${s.motor?'checked':''}> s pohonom</label>`;
     if(i>0) h+=`<label>Zalomenie pred prvkom</label><select data-sf="turn"><option value="0" ${!s.turn?'selected':''}>rovno</option><option value="1" ${s.turn===1?'selected':''}>doľava 90°</option><option value="-1" ${s.turn===-1?'selected':''}>doprava 90°</option></select>`;
@@ -1089,7 +1107,8 @@ function showPick(){
   const applySeg=(f,v,live)=>{
     const s=state.segs[sel.i]; if(!s) return;
     const T=SEG_TYPES[s.type];
-    if(f==='len'){ v=parseFloat(v); if(!(v>0)) return; s.len=Math.round(Math.min(Math.max(v,T.min),T.max)*100)/100; }
+    if(s.type==='slide'&&(f==='len'||f==='open'||f==='wall')){ if(!setSlide(s,f,v)) return; }
+    else if(f==='len'){ v=parseFloat(v); if(!(v>0)) return; s.len=Math.round(Math.min(Math.max(v,T.min),T.max)*100)/100; }
     else if(f==='h'){ v=parseFloat(v); if(!(v>0)) return; s.h=Math.min(Math.max(v,0.5),3); s.hSame=Math.abs(s.h-state.height)<1e-9; if(s.hSame) delete s.h; }
     else if(f==='field'){ v=parseFloat(v); if(!(v>0)) return; s.field=Math.round(Math.min(Math.max(v,0.3),4)*100)/100; s.fl=null; }
     else if(f==='rise'){ v=parseFloat(v); if(isNaN(v)) return; s.rise=Math.min(Math.max(v,-150),150)/100; }
@@ -1171,7 +1190,10 @@ function updateDims(){
     const ax=sp.px, az=sp.pz, bx=sp.px+c*sp.len, bz=sp.pz-sn*sp.len;
     const ox=sn*0.9, oz=c*0.9;          // odsadenie na vonkajšiu stranu (lokálne +z)
     const nm=s.type==='fence'?'':(s.type==='wicket'?'bránka ':'brána ');
-    dim(ax,az,bx,bz,ox,oz,nm+f(sp.len));
+    dim(ax,az,bx,bz,ox,oz,(s.type==='slide'&&(s.wall||0)>0?'celkom ':nm)+f(sp.len));
+    if(s.type==='slide'&&(s.wall||0)>0){ const W=Math.min(s.wall,sp.len-0.5), xo=s.dir>0?[0,sp.len-W,sp.len]:[0,W,sp.len];
+      const q=(a,b,l)=>dim(sp.px+c*a,sp.pz-sn*a,sp.px+c*b,sp.pz-sn*b,sn*0.4,c*0.4,l,'f');
+      if(s.dir>0){ q(0,sp.len-W,'otvor '+f(sp.len-W)); q(sp.len-W,sp.len,'múr '+f(W)); } else { q(0,W,'múr '+f(W)); q(W,sp.len,'otvor '+f(sp.len-W)); } }
     if(s.type==='fence'){
       const xs=sp.xs||fieldXs(s);
       if(xs.length>2) for(let k=0;k<xs.length-1;k++){
@@ -1280,7 +1302,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.5';
+const APP_VERSION='3.6';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1437,7 +1459,7 @@ function computeBOM(){
   const gateSet=(s,type,fbName,fbPrice)=>{
     const H=segH(s), cid=colOf(s), col=cn(cid), n=state.segs.indexOf(s)+1;
     const fillOK=state.model==='20'&&state.slatW===100&&state.gap20===20&&state.orient==='h';
-    const g=(m40||!fillOK)?null:pickGate(type,s.len,H,s.motor);
+    const g=(m40||!fillOK)?null:pickGate(type,gOpen(s),H,s.motor);
     if(!g){
       if(!m40&&!fillOK) gateWarn.push(`Prvok ${n}: hotové sety brán majú vodorovnú výplň 20×100 mm s medzerou 20 mm; pri inej výplni je brána počítaná orientačne za meter.`);
       else gateWarn.push(m40?`Prvok ${n}: pre model 40 nie sú v konfigurátore hotové sety brán – cena je orientačná podľa šírky.`:`Prvok ${n}: rozmer ${fmt1(s.len)}×${fmt1(H)} m nezodpovedá žiadnemu setu z katalógu (max. prechod/výška setu je pevná) – cena je orientačná za meter, brána bude na zákazku.`);
@@ -1456,7 +1478,7 @@ function computeBOM(){
       const n0=(g.parts||[]).filter(p=>/^FG\/S20x/.test(p[1]||'')).reduce((a,p)=>a+p[0],0);
       gateFill.push(`Prvok ${n} (${fmt1(s.len)}×${fmt1(H)} m): výplň prepočítaná na zadaný rozmer = ${fi.lens.length} lamiel 20×${state.slatW} (${groupPieces(fi.lens)})`+(n0?`; set obsahuje ${n0} ks pre max. rozmer`:'')+(fi.lens.length<n0?` – ${n0-fi.lens.length} lamiel zostane navyše`:'')+'.');
     }
-    if(s.len<g.pass-0.3) gateWarn.push(`Prvok ${n}: set ${g.sku} je pre prechod ${fmt(g.pass)} m a výšku ${fmt(g.maxH)} m – na stavbe sa skracuje (výplne a profily).`);
+    if(gOpen(s)<g.pass-0.3) gateWarn.push(`Prvok ${n}: set ${g.sku} je pre prechod ${fmt(g.pass)} m a výšku ${fmt(g.maxH)} m – na stavbe sa skracuje (výplne a profily).`);
     return true;
   };
   stats.wicket.forEach(s=>{
@@ -1471,7 +1493,7 @@ function computeBOM(){
     const has=gateSet(s,'slide');
     if(!has){
       nSl0++; const H=segH(s), cname=cn(colOf(s)).name;
-      push(`Hliníková samonosná posuvná brána ${fmt1(s.len)}×${fmt1(H)} m, ${cname}`,1,'set',C.slidePerM*s.len*Math.max(.6,H/C.slideRefH)*gf,'hliníková samonosná posuvná brána',true);
+      push(`Hliníková samonosná posuvná brána ${fmt1(gOpen(s))}×${fmt1(H)} m, ${cname}`,1,'set',C.slidePerM*gOpen(s)*Math.max(.6,H/C.slideRefH)*gf,'hliníková samonosná posuvná brána',true);
       accFor('brana_posuvna_bez_setu',colOf(s),{ks:1,pieces:1,m:s.len});
       if(s.motor) push(`Pohon posuvnej brány (set s ovládačmi)`,1,'set',C.motorSlide,'pohon posuvnej brány');
     }
@@ -1554,8 +1576,9 @@ function renderWarns(){
   state.segs.forEach((s,i)=>{
     const n=i+1, H=segH(s);
     if(s.type==='slide'){
-      w.push(`Prvok ${n}: samonosná posuvná brána potrebuje popri otvore voľný súvislý plot/priestor dĺžky ≈ ${fmt1(s.len)} m na strane otvárania (${s.dir>0?'vpravo':'vľavo'} v smere prvku) a základ pod koľajnicou.`);
-      if(s.motor && s.len*H>9) w.push(`Prvok ${n}: plocha brány ${fmt1(s.len*H)} m² je veľká – overte nosnosť pohonu u predajcu.`);
+      w.push(`Prvok ${n}: samonosná posuvná brána potrebuje popri otvore voľný súvislý plot/priestor dĺžky ≈ ${fmt1(gOpen(s))} m na strane otvárania (${s.dir>0?'vpravo':'vľavo'} v smere prvku) a základ pod koľajnicou.`);
+      if((s.wall||0)>0) w.push(`Prvok ${n}: celková dĺžka brány ${fmt1(s.len)} m = otvor ${fmt1(gOpen(s))} m + betónový múr ${fmt1(s.wall)} m na strane otvárania (múr nie je v cene).`);
+      if(s.motor && gOpen(s)*H>9) w.push(`Prvok ${n}: plocha brány ${fmt1(gOpen(s)*H)} m² je veľká – overte nosnosť pohonu u predajcu.`);
       if(H>2.2) w.push(`Prvok ${n}: posuvná brána vyššia ako 2,2 m – umakov v príkladoch uvádza brány okolo 2,0–2,1 m, overte dostupnosť.`);
     }
     if(s.type==='swing'){
@@ -1636,6 +1659,7 @@ function renderSegs(){
     if(s.type==='fence') extra+=`<div><label>Dĺžka poľa (m, max. 2,0)</label><input type="number" data-i="${i}" data-f="field" min="0.3" max="4" step="0.05" value="${s.field>0?s.field:FIELD_DEF}"></div>`;
     if(s.type==='fence') extra+=`<div><label>Svah (cm na dĺžke prvku)</label><input type="number" data-i="${i}" data-f="rise" min="-150" max="150" step="5" value="${Math.round((s.rise||0)*100)}"></div>`;
     if(s.type==='wicket') extra+=`<div><label>Záves</label><select data-i="${i}" data-f="hinge"><option value="L" ${s.hinge!=='R'?'selected':''}>vľavo</option><option value="R" ${s.hinge==='R'?'selected':''}>vpravo</option></select></div>`;
+    if(s.type==='slide') extra+=`<div><label>Dĺžka otvoru (m)</label><input type="number" data-i="${i}" data-f="open" min="0.5" step="0.1" value="${gOpen(s)}"></div><div><label>Múr na strane otvárania (m)</label><input type="number" data-i="${i}" data-f="wall" min="0" max="6" step="0.1" value="${s.wall||0}"></div>`;
     if(s.type==='slide') extra+=`<div><label>Otváranie</label><select data-i="${i}" data-f="dir"><option value="1" ${s.dir>0?'selected':''}>doprava</option><option value="-1" ${s.dir<0?'selected':''}>doľava</option></select></div>
       <div><label class="chk"><input type="checkbox" data-i="${i}" data-f="motor" ${s.motor?'checked':''}> s pohonom</label></div>`;
     if(s.type==='swing') extra+=`<div><label class="chk"><input type="checkbox" data-i="${i}" data-f="motor" ${s.motor?'checked':''}> s pohonom</label></div>`;
@@ -1650,7 +1674,7 @@ function renderSegs(){
         <button data-act="down" data-i="${i}" title="Posunúť vpravo">↓</button>
         <button data-act="del" data-i="${i}" title="Odstrániť">✕</button></div>
       <div class="opts">
-        <div><label>Dĺžka (m)</label><input type="number" data-i="${i}" data-f="len" min="${T.min}" max="${T.max}" step="0.1" value="${s.len}"></div>
+        <div><label>${s.type==='slide'?'Celková dĺžka brány (m)':'Dĺžka (m)'}</label><input type="number" data-i="${i}" data-f="len" min="${T.min}" max="${T.max}" step="0.1" value="${s.len}"></div>
         ${extra}
       </div></div>`;
   }).join('');
@@ -1668,7 +1692,8 @@ $('segs').addEventListener('input',e=>{
   const el=e.target, i=+el.dataset.i, f=el.dataset.f; if(isNaN(i)||!f) return;
   const s=state.segs[i];
   if(f==='type') return;
-  if(f==='len'){ let v=parseFloat(el.value); if(!(v>0)) return; s.len=Math.min(Math.max(v,SEG_TYPES[s.type].min),SEG_TYPES[s.type].max); refresh(); }
+  if(s.type==='slide'&&(f==='len'||f==='open'||f==='wall')){ if(setSlide(s,f,el.value)) refresh(); }
+  else if(f==='len'){ let v=parseFloat(el.value); if(!(v>0)) return; s.len=Math.min(Math.max(v,SEG_TYPES[s.type].min),SEG_TYPES[s.type].max); refresh(); }
   else if(f==='motor'){ s.motor=el.checked; refresh(); }
   else if(f==='h'){ const v=parseFloat(el.value); if(!(v>0)) return; s.h=Math.min(Math.max(v,0.5),3); refresh(); }
   else if(f==='rise'){ const v=parseFloat(el.value); if(isNaN(v)) return; s.rise=Math.min(Math.max(v,-150),150)/100; refresh(); }
@@ -1678,7 +1703,7 @@ $('segs').addEventListener('change',e=>{
   const el=e.target, i=+el.dataset.i, f=el.dataset.f; if(isNaN(i)||!f) return;
   const s=state.segs[i];
   if(f==='type'){
-    s.type=el.value; s.len=SEG_TYPES[s.type].def;
+    s.type=el.value; s.len=SEG_TYPES[s.type].def; delete s.wall; if(s.type==='slide'){ s.wall=0.5; s.len=SEG_TYPES.slide.def; }
     if(s.type==='slide'){s.dir=1;s.motor=true;} if(s.type==='swing') s.motor=true; if(s.type==='wicket') s.hinge='L';
     if(s.type!=='fence') delete s.rise;
     structural();
@@ -1688,6 +1713,7 @@ $('segs').addEventListener('change',e=>{
   else if(f==='mount'){ if(el.value==='wall') s.mount='wall'; else delete s.mount; state.postOv={}; refresh(); }
   else if(f==='dir'){ s.dir=+el.value; refresh(); renderSegs(); }
   else if(f==='turn'){ s.turn=+el.value; structural(); fitCam(); }
+  else if(s.type==='slide'&&(f==='len'||f==='open'||f==='wall')){ setSlide(s,f,el.value); structural(); fitCam(); }
   else if(f==='len'){ const T=SEG_TYPES[s.type]; s.len=Math.min(Math.max(parseFloat(el.value)||T.def,T.min),T.max); structural(); fitCam(); }
 });
 $('segs').addEventListener('click',e=>{
@@ -1818,6 +1844,7 @@ function applyCfg(o){
       if(s.type==='fence' && Array.isArray(s.fl) && s.fl.length<=40 && s.fl.every(v=>v>=0.3&&v<=4)) r.fl=s.fl.map(Number);
       if(s.type==='wicket') r.hinge=s.hinge==='R'?'R':'L';
       if(s.type==='slide') r.dir=s.dir<0?-1:1;
+      if(s.type==='slide'&&s.wall>0) r.wall=num(s.wall,0,6,0);
       if(s.type==='slide'||s.type==='swing') r.motor=s.motor!==false;
       if(s.hSame===false){ r.hSame=false; r.h=num(s.h,0.5,3,state.height); }
       return r;
@@ -2080,6 +2107,7 @@ function elevSVG(){
       g+=`<rect x="${x0+pa/2}" y="${-(sp.e0+H)+0.05}" width="${len-pa}" height="${H-0.05}" fill="${col}" fill-opacity="0.55" stroke="#222" stroke-width="0.015" stroke-dasharray="0.1 0.05"/>`;
       { const iw=len-pa-0.1, nS=Math.max(1,Math.ceil(iw/GATE_FIELD_MAX-1e-9)), leaves=s.type==='swing'?2:1;
         if(leaves===1&&nS>1) for(let q=1;q<nS;q++){ const xx=x0+pa/2+0.05+q*(len-pa-0.1)/nS; g+=`<line x1="${xx}" y1="${-(sp.e0+H)+0.05}" x2="${xx}" y2="${-sp.e0}" stroke="#222" stroke-width="0.015"/>`; } }
+      if(s.type==='slide'&&(s.wall||0)>0){ const W=Math.min(s.wall,len-0.5), wx=s.dir>0?x0+len-W:x0; g+=`<rect x="${wx}" y="${-(sp.e0+H)}" width="${W}" height="${H}" fill="#a7a49c" stroke="#666" stroke-width="0.015"/><text x="${wx+W/2}" y="${-(sp.e0+H/2)}" text-anchor="middle" font-size="${fs*0.8}" fill="#222">múr</text>`; }
       if(s.type==='swing') g+=`<line x1="${x0+len/2}" y1="${-(sp.e0+H)+0.05}" x2="${x0+len/2}" y2="${-sp.e0}" stroke="#222" stroke-width="0.015"/>`;
       g+=`<text x="${x0+len/2}" y="${-(sp.e0+H/2)}" text-anchor="middle" font-size="${fs}" fill="#fff" stroke="#000" stroke-width="${fs*0.03}">${lbl}</text>`;
     }
@@ -2183,6 +2211,8 @@ function openDimDlg(t){
       <div><label>Dĺžka strany (m)</label><input type="number" step="0.1" min="1" data-k="len" value="${sd.len}"></div>
       <div><label>Prvok v strane</label><select data-k="gate">${GATE_OPT.map(([v,n])=>`<option value="${v}" ${v===sd.gate?'selected':''}>${n}</option>`).join('')}</select></div>
       <div><label>Šírka brány (m)</label><input type="number" step="0.1" min="0.8" data-k="w" value="${sd.w}"></div>
+      <div data-sl><label>Zadaná šírka brány je</label><select data-k="wm"><option value="open">dĺžka otvoru</option><option value="total">celková dĺžka brány</option></select></div>
+      <div data-sl><label>Múr pri posuvnej bráne (m)</label><input type="number" step="0.1" min="0" max="6" data-k="wall" value="0.5"></div>
       <div><label>Brána začína (m od začiatku strany)</label><input type="number" step="0.05" min="0" data-k="off" value="${Math.max(0,sd.len-sd.w)}"></div>
     </div></div>`).join('');
   $('dimErr').hidden=true; $('dimDlg').hidden=false;
@@ -2192,14 +2222,16 @@ function dimBuild(){
   const T=TPL_SIDES[dimTpl], segs=[], errs=[];
   document.querySelectorAll('#dimBody .dside').forEach((el,i)=>{
     const v=k=>el.querySelector('[data-k="'+k+'"]').value;
-    const len=parseFloat(v('len')), g=v('gate'); let w=parseFloat(v('w'));
+    const len=parseFloat(v('len')), g=v('gate'); let w=parseFloat(v('w')); let wallW=0;
+    if(g==='slide'){ wallW=Math.max(0,parseFloat(v('wall'))||0); if(v('wm')==='open') w=w+wallW; }
     if(!(len>=1)){ errs.push(`Strana ${i+1}: zadajte dĺžku aspoň 1 m.`); return; }
-    const mk=(type,l)=>{ const o={type,len:Math.round(l*100)/100}; if(type==='wicket') o.hinge='L'; if(type==='slide'){o.dir=1;o.motor=true;} if(type==='swing') o.motor=true; return o; };
+    const mk=(type,l)=>{ const o={type,len:Math.round(l*100)/100}; if(type==='slide'&&wallW>0) o.wall=wallW; if(type==='wicket') o.hinge='L'; if(type==='slide'){o.dir=1;o.motor=true;} if(type==='swing') o.motor=true; return o; };
     const m2=x=>String(Math.round(x*100)/100).replace('.',',');
     let parts=[];
     if(g){
       const lim=SEG_TYPES[g], off=parseFloat(v('off'));
-      if(!(w>=lim.min&&w<=lim.max)){ errs.push(`Strana ${i+1}: šírka prvku „${lim.name}“ musí byť ${m2(lim.min)} – ${m2(lim.max)} m.`); return; }
+      if(g==='slide'&&wallW>0&&w-wallW<0.5){ errs.push(`Strana ${i+1}: otvor brány musí mať aspoň 0,5 m.`); return; }
+      if(!(w>=lim.min&&w<=lim.max)){ errs.push(`Strana ${i+1}: celková šírka prvku „${lim.name}“ (${m2(w)} m) musí byť ${m2(lim.min)} – ${m2(lim.max)} m.`); return; }
       if(!(off>=0)){ errs.push(`Strana ${i+1}: zadajte, kde brána začína (0 alebo viac m).`); return; }
       const right=len-off-w;
       if(right<-0.001){ errs.push(`Strana ${i+1}: brána (od ${m2(off)} m, šírka ${m2(w)} m) presahuje dĺžku strany ${m2(len)} m.`); return; }
@@ -2219,12 +2251,14 @@ $('dimBody').addEventListener('change',e=>{
   const q=k=>sd.querySelector('[data-k="'+k+'"]');
   if(el.dataset.k==='off') el.dataset.touched='1';
   if(el.dataset.k==='gate' && el.value && !el.dataset.init) q('w').value=SEG_TYPES[el.value].def;
-  if(el.dataset.k==='gate'||el.dataset.k==='w'||el.dataset.k==='len'){
-    const o=q('off'), L=parseFloat(q('len').value), W=parseFloat(q('w').value);
+  if(['gate','w','len','wm','wall'].includes(el.dataset.k)){
+    const o=q('off'), L=parseFloat(q('len').value); let W=parseFloat(q('w').value);
+    if(q('gate').value==='slide'&&q('wm').value==='open') W+=Math.max(0,parseFloat(q('wall').value)||0);
     if(!o.dataset.touched && L>0 && W>0) o.value=Math.max(0,Math.round((L-W)*100)/100);
   }
   const has=!!q('gate').value;
   [q('w'),q('off')].forEach(x=>x.parentElement.style.display=has?'':'none');
+  sd.querySelectorAll('[data-sl]').forEach(x=>x.style.display=(has&&q('gate').value==='slide')?'':'none');
 });
 document.addEventListener('DOMContentLoaded',()=>{});
 $('dimOk').onclick=()=>{
