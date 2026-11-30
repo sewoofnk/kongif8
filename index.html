@@ -25,6 +25,8 @@
   #pick select,#pick button{width:100%;margin-top:3px;font-size:13px}
   #pick button[data-x]{width:auto;float:right;margin:0;padding:0 6px}
   .hud{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
+  .panRow{flex:0 0 100%;display:flex;gap:8px}
+  .panRow button{min-width:54px;font-size:18px;line-height:1;padding:6px 14px}
   .hud button{background:rgba(255,255,255,.92)}
   .hint{position:absolute;right:10px;top:10px;font-size:12px;color:#44586b;background:rgba(255,255,255,.8);padding:4px 8px;border-radius:8px}
   label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
@@ -460,6 +462,7 @@
     <div id="stage">
       <div class="hint">ťahaj = otáčanie · koliesko / štipnutie = zoom</div>
       <div class="hud">
+        <div class="panRow"><button id="panL" aria-label="Posunúť doľava">◀</button><button id="panR" aria-label="Posunúť doprava">▶</button></div>
         <button class="primary" id="toggleOpen">Otvoriť brány</button>
         <button id="resetView">Pôvodný pohľad</button>
         <button id="topView">Z hora</button>
@@ -940,7 +943,7 @@ function build(){
       const t0=sx0+0.01+(dir>0?w+tl-0.15:-tl+0.05);
       [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
       box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
-      if(s.motor){ const mx=sx0+0.01+(dir>0?w+tl*0.4:-tl*0.4-0.3); box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
+      if(s.motor){ const mx=W>0?(dir>0?len-W/2-0.15:W/2-0.15):sx0+0.01+(dir>0?w+tl*0.4:-tl*0.4-0.3); box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
       sg.add(g);
       animators.push(o=>{ g.position.x = sx0+0.01 + dir*o*(w+0.02); });
       stats.slide.push(s);
@@ -955,7 +958,7 @@ function build(){
   sun.shadow.camera.left=-R; sun.shadow.camera.right=R; sun.shadow.camera.top=R; sun.shadow.camera.bottom=-R;
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(0,0,L.minZ/2);
-  cam.target.set(0,Hmax*0.45,L.minZ/2*0.5);
+  cam.target.set(panV.x,Hmax*0.45,L.minZ/2*0.5+panV.z);
   stats.postH=posts.map(p=>p.h);
   applyAnim(); drawSel();
 }
@@ -963,6 +966,7 @@ function applyAnim(){ animators.forEach(f=>f(openAmt)); }
 
 /* ================= Orbit ovládanie ================= */
 const cam = {theta:0.55, phi:1.3, r:10, target:new THREE.Vector3(0,0.7,0)};
+const panV={x:0,z:0};
 function fitCam(){
   const L=layout();
   const d=Math.hypot(L.maxX-L.minX, L.maxZ-L.minZ);
@@ -1346,7 +1350,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.0';
+const APP_VERSION='4.1';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1825,6 +1829,11 @@ $('postColor').onchange=e=>{state.postColor=e.target.value;refresh();};
 function markColor(){ [...$('colors').children].forEach(b=>b.classList.toggle('on',b.dataset.c===state.color)); }
 $('colors').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.color=b.dataset.c;markColor();refresh();};
 
+function panBy(d){ const st=cam.r*0.04*d, rx=Math.cos(cam.theta), rz=-Math.sin(cam.theta); panV.x+=rx*st; panV.z+=rz*st; cam.target.x+=rx*st; cam.target.z+=rz*st; }
+[['panL',-1],['panR',1]].forEach(([id,d])=>{ let t=null; const b=$(id), stop=()=>{ if(t){clearInterval(t);t=null;} };
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); panBy(d); stop(); t=setInterval(()=>panBy(d),60); });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop)); });
+$('resetView').addEventListener('click',()=>{ cam.target.x-=panV.x; cam.target.z-=panV.z; panV.x=0; panV.z=0; });
 $('toggleOpen').onclick=()=>{state.open=!state.open;$('toggleOpen').textContent=state.open?'Zatvoriť brány':'Otvoriť brány';};
 $('resetView').onclick=()=>{cam.theta=0.55;cam.phi=1.3;fitCam();};
 $('topView').onclick=()=>{cam.theta=0;cam.phi=0.08;fitCam();cam.r*=1.1;};
