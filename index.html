@@ -385,7 +385,11 @@ const CATALOG = {
   louvreGateFactor: 1.15,  // príplatok k cene brán/bránok so žalúziovou výplňou (odhad)
   cap20: 4.7,              // krytka adaptéra MODEL 20PRO FG/CA40x34 (≈116 Kč)
   cap40: 5.06,             // krytka adaptéra MODEL 40 FG/CA60x40 (cena z umakov.sk)
-  screw: 0.15,             // nerezová skrutka A2 4,2×22, ks (odhad)
+  screw: 0.15,             // nerezová skrutka A2 4,2×22 TORX, ks (odhad)
+  screw13: 0.05,           // skrutka samovrtná A2 4,2×13 (lamely do adaptéra), ks (odhad)
+  spacer: 0.35,            // dištančná krycia lišta úzka 20×8, kus dĺžky 20/30 mm (odhad)
+  basePlate: 12,           // kotviaca platňa 120×120×10 pre stĺpik 70×70 (odhad)
+  screwM8: 0.4,            // skrutka so zápustnou hlavou M8×60 A2 (odhad)
   hinge: 4.8,              // záves nastaviteľný dlhý Zn M20 (≈116 Kč)
   stopProfile: 18,         // dorazový profil brány (odhad)
   guideRoller: 6           // vodiaca kladka D42 (odhad)
@@ -424,6 +428,10 @@ const PRICE_ITEMS=[
  {k:'cap20',n:'Krytka adaptéra MODEL 20PRO',u:'€/ks',p:['cap20'],a:['fg/ca40x34']},
  {k:'cap40',n:'Krytka adaptéra MODEL 40',u:'€/ks',p:['cap40'],a:['fg/ca60x40']},
  {k:'screw',n:'Nerezová skrutka A2 4,2×22',u:'€/ks',p:['screw']},
+ {k:'screw13',n:'Skrutka samovrtná A2 4,2×13 (lamely do adaptéra)',u:'€/ks',p:['screw13']},
+ {k:'spacer',n:'Dištančná krycia lišta úzka 20×8 (kus 20/30 mm)',u:'€/ks',p:['spacer']},
+ {k:'base_plate',n:'Kotviaca platňa 120×120×10 pre stĺpik 70×70',u:'€/ks',p:['basePlate'],a:['fg/bp120x120x10']},
+ {k:'screw_m8',n:'Skrutka M8×60 A2 (platňa stĺpika)',u:'€/ks',p:['screwM8']},
  {k:'hinge',n:'Záves nastaviteľný dlhý Zn M20',u:'€/ks',p:['hinge']},
  {k:'stop_profile',n:'Dorazový profil brány',u:'€/ks',p:['stopProfile']},
  {k:'guide_roller',n:'Vodiaca kladka D42',u:'€/ks',p:['guideRoller']},
@@ -534,7 +542,7 @@ function fillRect(parent, x0,y0,w,h, mat, nForce, ctx){
       key=ctx.seg+'.'+ctx.k+'.'+i;
       c=(state.slatOv&&state.slatOv[key])||ctx.cid;
       if(c!==ctx.cid) m=ctx.matsFor(c).fill;
-      ctx.bc(c).slat.push(len);
+      ctx.bc(c).slat.push(len); ctx.cnt=(ctx.cnt||0)+1;
     } else if(curPieces) curPieces.push(len);
     return {m,key,n};
   };
@@ -682,7 +690,7 @@ function build(){
     const postMat=matsFor(p.col).post;
     const m=new THREE.Mesh(unit,postMat); m.scale.set(qa,p.h,qb); m.position.set(p.x,p.g+p.h/2,p.z); m.rotation.y=p.phi; m.castShadow=true; m.receiveShadow=true; m.userData.post=p.idx; world.add(m);
     const c=new THREE.Mesh(unit,postMat); c.userData.post=p.idx; c.scale.set(qa+0.01,0.02,qb+0.01); c.position.set(p.x,p.top+0.01,p.z); c.rotation.y=p.phi; c.castShadow=true; world.add(c);
-    stats.posts++; stats.postList.push({size:p.size,len:p.h+0.5,col:p.col});
+    stats.posts++; stats.postList.push({size:p.size,len:p.h+(p.size==='70x70'&&state.model==='20'?0.15:0.5),col:p.col});   // 70×70 na kotviacej platni: v sete 2,0 m stĺpik pre 1,85 m plot
   });
 
   const clear = 0.05;
@@ -709,16 +717,31 @@ function build(){
       for(let k=0;k<sp.n;k++){
         const hp=isWall(s)?0.125:pa/2, sa=sp.xs[k]+hp, sb=sp.xs[k+1]-hp, w=sb-sa;
         const B=sp.b[k], yb=B+clear, top=B+H;
+        const cx={seg:sp.i,k,cid,matsFor,bc};
         if(state.orient==='v'){
           box(sg, sa,yb,-0.02, w,0.03,0.04, frameMat);
           box(sg, sa,top-0.05,-0.02, w,0.03,0.04, frameMat);
-          stats.slatM += fillRect(sg, sa,yb+0.03,w,H-clear-0.08,fillMat,0,{seg:sp.i,k,cid,matsFor,bc});
+          stats.slatM += fillRect(sg, sa,yb+0.03,w,H-clear-0.08,fillMat,0,cx);
+        } else if(state.model==='20'){
+          /* ako v setoch umakov: počet lamiel = (výška + medzera) / (lamela + medzera), výplň na stred výšky poľa */
+          const gg=state.gap20===0?0.003:state.gap20/1000, sl=state.slatW/1000;
+          const nn=Math.max(1,Math.floor((H+gg)/(sl+gg)+1e-9)), hf=nn*sl+(nn-1)*gg;
+          stats.slatM += fillRect(sg, sa,B+Math.max(0,(H-hf)/2),w,hf,fillMat,nn,cx);
         } else {
-          stats.slatM += fillRect(sg, sa,yb,w,H-clear-0.03,fillMat,0,{seg:sp.i,k,cid,matsFor,bc});
+          stats.slatM += fillRect(sg, sa,yb,w,H-clear-0.03,fillMat,0,cx);
         }
         box(sg, sa,yb,-0.03, 0.025,H-clear-0.03,0.06, frameMat, false);
         box(sg, sb-0.025,yb,-0.03, 0.025,H-clear-0.03,0.06, frameMat, false);
-        stats.adapterM = (stats.adapterM||0) + 2*(H-clear); bc(cid).adapter.push(H-clear,H-clear); curPieces=null;
+        /* Model 20, vodorovné lamely: na stĺpikoch (sada „so stĺpikmi“) idú lamely priamo do drážky stĺpika – bez adaptéra;
+           do tvárnic (sada „s adaptérom“) sa lamely skrutkujú na adaptéry. */
+        const hz20=state.model==='20'&&state.orient==='h', nSl=cx.cnt||0, gp=state.gap20, Bc=bc(cid);
+        if(hz20 && !isWall(s)){
+          Bc.pcov=(Bc.pcov||[]).concat([Math.round(H*20)/20,Math.round(H*20)/20]);
+          Bc.spP=(Bc.spP||0)+(gp>0?2*(nSl+1):0);
+        } else {
+          stats.adapterM = (stats.adapterM||0) + 2*(H-clear); Bc.adapter.push(H-clear,H-clear); curPieces=null;
+          if(hz20){ Bc.slAd=(Bc.slAd||0)+nSl; Bc.spA=(Bc.spA||0)+(gp>0?2*(nSl+2):0); }
+        }
         if(isWall(s)) stats.wallAnch=(stats.wallAnch||0)+2*Math.max(2,Math.ceil((H-clear)/0.5)+1);
         stats.sections++;
       }
@@ -1056,11 +1079,11 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='1.7';
+const APP_VERSION='1.8';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
-const DEFAULT_RECIPES=[{"t": "stlpik_50x60", "sku": "FG/P50x60-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 50×60 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_50x60", "sku": "FG/KS50x60-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 50×60"}, {"t": "stlpik_50x60", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_60x60", "sku": "FG/P60x60-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 60×60 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_60x60", "sku": "FG/KS60x60-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 60×60"}, {"t": "stlpik_60x60", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_70x70", "sku": "FG/PRO70x70-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 70×70 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_70x70", "sku": "FG/KS70x70-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 70×70"}, {"t": "stlpik_70x70", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_80x80", "sku": "FG/PRO80x80-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 80×80 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_80x80", "sku": "FG/KS80x80-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 80×80"}, {"t": "stlpik_80x80", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "lamela_40", "sku": "FG/S20x40*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×40, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "lamela_100", "sku": "FG/S20x100*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×100, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "lamela_120", "sku": "FG/S20x120*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×120, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "zaluzia_105", "sku": "FG/L1R20x105*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Oválna žalúzia 20×105, tyč 6 m"}, {"t": "zaluzia_120", "sku": "FG/L2S20x120*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Žalúzia 20×120, tyč 6 m"}, {"t": "adapter20", "sku": "FG/AS20-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Adaptér MODEL 20PRO, tyč 6 m"}, {"t": "adapter20", "sku": "FG/CA40x34-{F}", "q": 2, "rule": "na_rez", "extra": "ANO", "fb": "cap20", "nm": "Krytka adaptéra MODEL 20PRO (2 ks na každý nastrihnutý kus)"}, {"t": "adapter20", "sku": "FG/SKRUTKA-A2-4,2X22", "q": 8, "rule": "na_rez", "extra": "ANO", "fb": "screw", "nm": "ODHAD kat. čísla: nerezová skrutka A2 4,2×22 (8 ks na kus adaptéra)"}, {"t": "adapter40", "sku": "FG/AL40-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Adaptér MODEL40, tyč 6 m"}, {"t": "adapter40", "sku": "FG/CA60x40-{F}", "q": 2, "rule": "na_rez", "extra": "ANO", "fb": "cap40", "nm": "Krytka adaptéra MODEL 40 (2 ks na každý nastrihnutý kus)"}, {"t": "adapter40", "sku": "FG/SKRUTKA-A2-4,2X22", "q": 8, "rule": "na_rez", "extra": "ANO", "fb": "screw", "nm": "ODHAD kat. čísla: nerezová skrutka A2 4,2×22 (8 ks na kus adaptéra)"}, {"t": "krycia_lista", "sku": "FG/A2F20x14-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock krycia lišta adaptéra, tyč 6 m"}, {"t": "krycia_30", "sku": "FG/PC20x8-30*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Úzka dištančná krycia lišta, medzera 30 mm"}, {"t": "krycia_20", "sku": "FG/FC20-20*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 20 mm"}, {"t": "krycia_50", "sku": "FG/FC20-50*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 50 mm"}, {"t": "krycia_vlastna", "sku": "FG/FC20-{G}*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Dištančná krycia lišta – vlastná medzera ({G} = zadaná medzera v mm)"}, {"t": "krycia_100", "sku": "FG/FC20-100*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 100 mm"}, {"t": "branka", "sku": "FG/ZAVES-M20", "q": 2, "rule": "na_kus", "extra": "ANO", "fb": "hinge", "nm": "ODHAD kat. čísla: záves nastaviteľný dlhý Zn M20 (2 ks na bránku)"}, {"t": "brana_kridlova", "sku": "FG/ZAVES-M20", "q": 4, "rule": "na_kus", "extra": "ANO", "fb": "hinge", "nm": "ODHAD kat. čísla: záves nastaviteľný dlhý Zn M20 (4 ks na bránu)"}, {"t": "brana_posuvna", "sku": "FG/DORAZ-PROFIL", "q": 1, "rule": "na_kus", "extra": "ANO", "fb": "stopProfile", "nm": "ODHAD kat. čísla: dorazový profil posuvnej brány"}, {"t": "brana_posuvna", "sku": "FG/KLADKA-D42", "q": 2, "rule": "na_kus", "extra": "ANO", "fb": "guideRoller", "nm": "ODHAD kat. čísla: vodiaca kladka D42 (2 ks)"}];
+const DEFAULT_RECIPES=[{"t": "stlpik_50x60", "sku": "FG/P50x60-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 50×60 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_50x60", "sku": "FG/KS50x60-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 50×60"}, {"t": "stlpik_50x60", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_60x60", "sku": "FG/P60x60-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 60×60 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_60x60", "sku": "FG/KS60x60-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 60×60"}, {"t": "stlpik_60x60", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "stlpik_70x70", "sku": "FG/PRO70x70-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 70×70 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_70x70", "sku": "YDG06AL01-70x70/{N}-G", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "Hliníková čiapka/krytka na stĺpik 70×70"}, {"t": "stlpik_70x70", "sku": "FG/BP120x120x10-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "basePlate", "nm": "Hliníková kotviaca platňa pre stĺpik 70×70"}, {"t": "stlpik_70x70", "sku": "A-DIN 7991-A2 M8x60", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "screwM8", "nm": "Skrutka so zápustnou hlavou A2 M8×60 (4 ks na stĺpik)"}, {"t": "stlpik_80x80", "sku": "FG/PRO80x80-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Stĺpik 80×80 – set 6 m (cena sa počíta pomerne podľa dĺžky stĺpika)"}, {"t": "stlpik_80x80", "sku": "FG/KS80x80-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "postCap", "nm": "ODHAD kat. čísla: krytka stĺpika 80×80"}, {"t": "stlpik_80x80", "sku": "FG/KOTVA-M10", "q": 4, "rule": "na_kus", "extra": "NIE", "fb": "anchor", "nm": "ODHAD kat. čísla: kotva M10 do betónu (4 ks na stĺpik)"}, {"t": "lamela_40", "sku": "FG/S20x40*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×40, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "lamela_100", "sku": "FG/S20x100*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×100, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "lamela_120", "sku": "FG/S20x120*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Lamela 20×120, tyč 6 m (* = ľubovoľná hrúbka v názve)"}, {"t": "zaluzia_105", "sku": "FG/L1R20x105*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Oválna žalúzia 20×105, tyč 6 m"}, {"t": "zaluzia_120", "sku": "FG/L2S20x120*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Žalúzia 20×120, tyč 6 m"}, {"t": "adapter20", "sku": "FG/AS20-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Adaptér MODEL 20PRO, tyč 6 m"}, {"t": "adapter20", "sku": "FG/CA40x34-{F}", "q": 1, "rule": "na_rez", "extra": "ANO", "fb": "cap20", "nm": "Krytka adaptéra MODEL 20PRO (1 ks na adaptér)"}, {"t": "adapter20", "sku": "A-DIN 7504K-A2 4,2x13", "q": 4, "rule": "na_lamela", "extra": "NIE", "fb": "screw13", "nm": "Skrutka samovrtná A2 4,2×13 (4 ks na lamelu v poli s adaptérom)"}, {"t": "adapter20", "sku": "A-DIN 7982C-TX-A2 4,2x22", "q": 2, "rule": "na_rez", "extra": "ANO", "fb": "screw", "nm": "Skrutka do plechu TORX A2 4,2×22 (2 ks na adaptér)"}, {"t": "adapter40", "sku": "FG/AL40-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Adaptér MODEL40, tyč 6 m"}, {"t": "adapter40", "sku": "FG/CA60x40-{F}", "q": 2, "rule": "na_rez", "extra": "ANO", "fb": "cap40", "nm": "Krytka adaptéra MODEL 40 (2 ks na každý nastrihnutý kus)"}, {"t": "adapter40", "sku": "FG/SKRUTKA-A2-4,2X22", "q": 8, "rule": "na_rez", "extra": "ANO", "fb": "screw", "nm": "ODHAD kat. čísla: nerezová skrutka A2 4,2×22 (8 ks na kus adaptéra)"}, {"t": "krycia_lista", "sku": "FG/A2F20x14-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock krycia lišta adaptéra, tyč 6 m"}, {"t": "krycia_30", "sku": "FG/PC20x8-30*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Úzka dištančná krycia lišta, medzera 30 mm"}, {"t": "krycia_20", "sku": "FG/FC20-20*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 20 mm"}, {"t": "krycia_50", "sku": "FG/FC20-50*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 50 mm"}, {"t": "krycia_vlastna", "sku": "FG/FC20-{G}*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Dištančná krycia lišta – vlastná medzera ({G} = zadaná medzera v mm)"}, {"t": "krycia_100", "sku": "FG/FC20-100*-6000-{F}", "q": 1, "rule": "hlavny", "extra": "NIE", "fb": "", "nm": "Click-lock dištančná krycia lišta, medzera 100 mm"}, {"t": "branka", "sku": "FG/ZAVES-M20", "q": 2, "rule": "na_kus", "extra": "ANO", "fb": "hinge", "nm": "ODHAD kat. čísla: záves nastaviteľný dlhý Zn M20 (2 ks na bránku)"}, {"t": "brana_kridlova", "sku": "FG/ZAVES-M20", "q": 4, "rule": "na_kus", "extra": "ANO", "fb": "hinge", "nm": "ODHAD kat. čísla: záves nastaviteľný dlhý Zn M20 (4 ks na bránu)"}, {"t": "brana_posuvna", "sku": "FG/DORAZ-PROFIL", "q": 1, "rule": "na_kus", "extra": "ANO", "fb": "stopProfile", "nm": "ODHAD kat. čísla: dorazový profil posuvnej brány"}, {"t": "brana_posuvna", "sku": "FG/KLADKA-D42", "q": 2, "rule": "na_kus", "extra": "ANO", "fb": "guideRoller", "nm": "ODHAD kat. čísla: vodiaca kladka D42 (2 ks)"}, {"t": "distancia", "sku": "FG/PC20x8-{G}-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "spacer", "nm": "Dištančná krycia lišta úzka 20×8, kus {G} mm (medzi lamelami)"}, {"t": "krycia_stlpik", "sku": "FG/PC20x8-{L}-{F}", "q": 1, "rule": "na_kus", "extra": "NIE", "fb": "cover", "nm": "Krycia lišta úzka 20×8 pre stĺpikové profily, {L} mm"}];
 
 /* Hotové sety brán a bránok z umakov.sk (pevné rozmery, cena za set; obsah setu je informatívny) */
 const GATE_SETS=[{"type": "wicket", "sku": "FG/S-SSG-R7016-SET", "name": "Hliníková jednokrídlová bránka 1,025 × 1,845 m, výplň 20×100", "maxW": 1.025, "pass": 1.092, "maxH": 1.845, "price": 353.16, "parts": [[2, "FG/P50x60-1850-R7016", "Set hliníkového stĺpika 50x60 a krycej lišty - 1,85 mm, Antracit RAL7016"], [1, "FG/P50x60M-1850-R7016", "Set hliníkového stĺpika 50x60 a krycej lišty, pre zámkovú časť - 1850mm Antracit R7016"], [3, "FG/PC20x8-1850-R7016", "Krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 – 1,85 m – Antracit RAL 7016"], [4, "", "Skrutka s valcovou hlavou s vnútorným šesťhranom, AISI304, M10x60 A-DIN 912-A2 M10x60"], [2, "FG/CP50x60-R7016", "Hliníková krytka profilu/stĺpika 50x60, Antracit R7016"], [8, "", "Skrutka do dreva so zápustnou hlavou, nerezová, AISI304, 5x20 A-DIN 7505A 5x20"], [2, "FG/CH50x60-R7016", "Držiak pántu pre rámovy profil 50x60, Antracit RAL 7016"], [28, "FG/PC20x8-20-R7016", "Dištančná krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 - 20 mm - Antracit R7016"], [1, "D4/84-40x40-BLACK", "Pozinkovaný, oceľový záves nastaviteľný s prírubou (vrchný+spodný) - Black"], [1, "D8/05G-L-i", "Kľučka guľa pevná - pár, AISI 304, K320"], [1, "B8/30-30x85", "Zámok s cylin. vložkou do JPprofilu 50x30mm,AISI304"], [1, "B1/19N-80-R9005", "Vložka cylindrická obojstranná 40/40mm, čierna"], [2, "", "Skrutka do dreva so zápustnou hlavou, nerezová, AISI304, 5x35 A-DIN 7505A 5x35"], [60, "", "Skrutka samovrtná so 6-hr. hlavou, nerezová A-DIN 7504K-C1 4,2x16"], [2, "A19/4466-M", "Gumový doraz pre bránky"], [1, "FG/DS40x20-2000-R7016", "Hliníkový dorazový profil brány"], [5, "", "Skrutka do dreva s polguľatou hlavou, nerezová A-PH 5x20"], [1, "B8/07T-30x15", "Doraz bránky univerzálny 30x15, Inox"], [15, "FG/S20x100x1,1-1000-R7016", "Hliníková plotová výplň 20 x 100 x 1,1 – 1,0 m – Antracit RAL 7016"]]}, {"type": "wicket", "sku": "FG/S-SSG-LIGHT-R7016-SET", "name": "Hliníková light jednokrídlová brána 1,0 × 1,5 m, výplň 20×100", "maxW": 1.0, "pass": 1.067, "maxH": 1.5, "price": 271.04, "parts": [], "estPass": true}, {"type": "swing", "sku": "FG/S-DSG-R7016-SET", "name": "Hliníková dvojkrídlová brána 3,923 × 1,845 m (prechod 3,995 m), výplň 20×100, bez pohonu", "maxW": 3.923, "pass": 3.995, "maxH": 1.845, "price": 941.31, "parts": [[7, "FG/P50x60-1850-R7016", "Set hliníkového stĺpika 50x60 a krycej lišty - 1,85 mm, Antracit RAL7016"], [8, "FG/PC20x8-1850-R7016", "Krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 – 1,85 m – Antracit RAL 7016"], [4, "FG/CP50x60-R7016", "Hliníková krytka profilu/stĺpika 50x60, Antracit R7016"], [8, "", "Skrutka s valcovou hlavou s vnútorným šesťhranom, AISI304, M10x60 A-DIN 912-A2 M10x60"], [16, "", "Skrutka do plechu so zápustnou hlavou- TORX, nerezová A-DIN 7982C-TX-A2 4,2x22"], [4, "FG/CH50x60-R7016", "Držiak pántu pre rámovy profil 50x60, Antracit RAL 7016"], [30, "FG/S20x100x1,1-2000-R7016", "Hliníková plotová výplň 20 x 100 x 1,1 – 2,0 m – Antracit RAL 7016"], [56, "FG/PC20x8-20-R7016", "Dištančná krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 - 20 mm - Antracit R7016"], [120, "", "Skrutka samovrtná so 6-hr. hlavou, nerezová A-DIN 7504K-C1 4,2x16"], [2, "D4/84-40x40-BLACK", "Pozinkovaný, oceľový záves nastaviteľný s prírubou (vrchný+spodný) - Black"], [1, "D8/05G-L-i", "Kľučka guľa pevná - pár, AISI 304, K320"], [1, "B8/07T-30x15", "Doraz bránky univerzálny 30x15, Inox"], [7, "", "Skrutka do dreva s polguľatou hlavou, nerezová A-PH 5x20"], [1, "B8/30-30x85", "Zámok s cylin. vložkou do JPprofilu 50x30mm,AISI304"], [2, "", "Skrutka do dreva so zápustnou hlavou, nerezová, AISI304, 5x35 A-DIN 7505A 5x35"], [1, "B1/19N-80-R9005", "Vložka cylindrická obojstranná 40/40mm, čierna"], [1, "FG/DS40x20-2000-R7016", "Hliníkový dorazový profil brány"], [2, "A19/4466-M", "Gumový doraz pre bránky"], [1, "D8/12-300", "Zástrč brány INOX, L300mm"], [1, "B8/32", "Doraz stredový pevný nerez, 158x138x50mm"], [4, "", "Skrutka do dreva so zápustnou hlavou, nerezová, AISI316, 5x45 A4-DIN 7505A 5x45"], [1, "FG/P50x60M-1850-R7016", "Set hliníkového stĺpika 50x60 a krycej lišty, pre zámkovú časť - 1850mm Antracit R7016"]]}, {"type": "slide", "sku": "FG/S-CLG-R7016-SET-PRO", "name": "Hliníková samonosná posuvná brána 6 × 2,125 m (prechod 4,1 m), výplň 20×100, s napínačom, bez pohonu", "maxW": 6.0, "pass": 4.1, "maxH": 2.125, "price": 1750.85, "motor": false, "parts": [[1, "FG/PC20x8-6000-R7016", "Krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 – 6,0 m – Antracit RAL 7016"], [2, "FG/CA105x50-R7016", "Hliníková krytka vodiacich profilov posuvnej brány 105x50 Antracit R7016"], [8, "", "Skrutka s valcovou hlavou s vnútorným šesťhranom, AISI304, M10x60 A-DIN 912-A2 M10x60"], [8, "", "Skrutka do plechu so zápustnou hlavou- TORX, nerezová A-DIN 7982C-TX-A2 4,2x22"], [26, "FG/S20x100x1,1-2000-R7016", "Hliníková plotová výplň 20 x 100 x 1,1 – 2,0 m – Antracit RAL 7016"], [200, "", "Skrutka samovrtná so 6-hr. hlavou, nerezová A-DIN 7504K-A2 4,2x16"], [1, "FG/UG54x50-6000-R7016", "Click-lock horný vodiaci profil pre posuvné brány - 6,0 m - Antracit RAL 7016"], [1, "H/53-R7016", "Koliesko nylonové s konzolou a ložiskom, Zn, antracit"], [10, "H/01PVC-AL", "Hrebeň odľahčený PVC, 16x20mm, L0,5m, max 300kg"], [1, "H/01PVC-FS-AL", "Montážny set pre nylonové hrebene H/01PVC-AL"], [20, "", "Skrutka do dreva so zápustnou hlavou, nerezová, AISI304, 5x35 A-DIN 7505A 5x35"], [1, "SV-90x99-AL-ECO", "Vedenie spodné - ECO profile AL 90x99mm"], [1, "H/02-90x99-AL-6000-R7016", "Hliníkový vodiaci spodný profil pre samonosnú posuvnú bránu 90×99 mm – 6,0 m – Antracit RAL 7016"], [10, "", "Skrutka s valcovou hlavou s vnútorným šesťhranom, AISI304, M10x45 A-DIN 912-A2 M10x45"], [13, "", "Matica šesťhranná štandardná, nerezová A-DIN 934 M10"], [1, "H/37-60P-R7016", "Horný nábeh, Zn, profile 60mm, antracit"], [2, "H/16-46x130-R7016", "Držiak univerzálny, Zn, antracit"], [3, "", "Podložka plochá, nerezová, M10 A-DIN 125-A2 M10"], [3, "", "Skrutka s polguľatou hlavou s vnútor.šesťhranom, AISI304, M10x20 A-DIN 7380-A2 M10x20"], [2, "FG/CP50x60-R7016", "Hliníková krytka profilu/stĺpika 50x60, Antracit R7016"], [1, "H8/65-40x40-2700", "Napinák pre samonosnú bránu na profil 40x40"], [3, "FG/P50x60-1850-R7016", "Set hliníkového stĺpika 50x60 a krycej lišty - 1,85 mm, Antracit RAL7016"], [56, "FG/PC20x8-20-R7016", "Dištančná krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 - 20 mm - Antracit R7016"], [4, "", "Skrutka s valcovou hlavou s vnútorným šesťhranom, AISI304, M8x45 A-DIN 912-A2 M8x45"], [4, "", "Podložka plochá, nerezová, M8 A-DIN 125-A2 M8"], [4, "", "Matica klobúková, nerezová, M8 A-DIN 1587-A2 M8"], [4, "FG/S20x120x1,2-2000-R7016", "Hliníková plotová výplň 20 x 120 x 1,2 – 2,0 m – Antracit RAL 7016"], [2, "FG/PC20x8-1850-R7016", "Krycia lišta úzka pre stĺpikové profily a pre U - adaptér plotového systému, 20 x 08 – 1,85 m – Antracit RAL 7016"], [2, "FG/P50x60-6000-R7016", "Set hliníkového stĺpika 50x60 a krycej lišty-6,0 m, Antracit RAL 7016"]]}, {"type": "slide", "sku": "FG/S-CLG-R7016-GA-SET-PRO", "name": "Hliníková samonosná posuvná brána 6 × 2,125 m (prechod 4,1 m), výplň 20×100, s napínačom a pohonom", "maxW": 6.0, "pass": 4.1, "maxH": 2.125, "price": 2070.17, "motor": true, "parts": []}];
@@ -1074,10 +1097,10 @@ const skuOn=()=>Object.keys(SKUCAT).length>0;
 const recs=()=>RECIPES||DEFAULT_RECIPES;
 const skuLen=sku=>{ const m=/-(\d{3,5})-/.exec(sku); return m?+m[1]:0; };
 function skuFindAll(tpl,cid){
-  const codes=tpl.includes('{F}')?(COLCODE[cid]||['']):[''];
+  const codes=(tpl.includes('{F}')||tpl.includes('{N}'))?(COLCODE[cid]||['']):[''];
   const out=[];
   for(const c of codes){
-    const t=nk(tpl.replace('{F}',c)).replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*');
+    const t=nk(tpl.replace('{F}',c).replace('{N}',c.replace(/^R/,''))).replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*');
     const re=new RegExp('^'+t+'$');
     Object.keys(SKUCAT).forEach(k=>{ if(re.test(k)) out.push(SKUCAT[k]); });
     if(out.length) break;
@@ -1115,12 +1138,16 @@ function computeBOM(){
   };
   const accFor=(trig,cid,b)=>{
     if(!SKU) return;
-    recs().filter(r=>r.t===trig&&r.rule!=='hlavny').forEach(r=>{
+    let rr=recs().filter(r=>r.t===trig&&r.rule!=='hlavny');
+    if(!rr.length && RECIPES && /^(distancia|krycia_stlpik)$/.test(trig)) rr=DEFAULT_RECIPES.filter(r=>r.t===trig);
+    const sub=t=>String(t).replace('{G}',b.gap!=null?b.gap:'').replace('{L}',b.len!=null?b.len:'');
+    rr.forEach(r=>{
       if(r.extra==='ANO'&&!state.extras) return;
-      const qty=r.q*(r.rule==='na_kus'?b.ks:r.rule==='na_rez'?b.pieces:r.rule==='na_bm'?b.m:1);
+      const qty=r.q*(r.rule==='na_kus'?b.ks:r.rule==='na_rez'?b.pieces:r.rule==='na_bm'?b.m:r.rule==='na_lamela'?(b.sl||0):1);
       if(!(qty>0)) return;
-      const f=skuFind(r.sku,cid,0), key=f?f.item.sku:r.sku.replace('{F}',(COLCODE[cid]||[''])[0]);
-      const e=accMap.get(key)||{name:(f&&f.item.n)||r.nm||key,sku:f?f.item.sku:null,tpl:key,qty:0,price:f?f.item.p:(r.fb?CATALOG[r.fb]:0),est:!f&&!!r.fb,miss:!f};
+      const tpl=sub(r.sku), f=r.t==='krycia_stlpik'?(a=>a.length?{item:a[0]}:null)(skuFindAll(tpl,cid)):skuFind(tpl,cid,0), key=f?f.item.sku:tpl.replace('{F}',(COLCODE[cid]||[''])[0]).replace('{N}',(COLCODE[cid]||[''])[0].replace(/^R/,''));
+      const fbp=b.fbp!=null&&r.fb==='cover'?b.fbp:(r.fb?CATALOG[r.fb]:0);
+      const e=accMap.get(key)||{name:(f&&f.item.n)||sub(r.nm||key),sku:f?f.item.sku:null,tpl:key,qty:0,price:f?f.item.p:fbp,est:!f&&!!r.fb,miss:!f};
       e.qty+=qty; accMap.set(key,e);
     });
   };
@@ -1137,7 +1164,12 @@ function computeBOM(){
   const sm=new Map(); stats.postList.forEach(p=>{ const k=p.size+'|'+p.col; sm.set(k,(sm.get(k)||0)+1); });
   if(!SKU) [...sm.entries()].sort().forEach(([k,n])=>{ const [size,cid]=k.split('|'); push(`Krytka stĺpika ${size.replace('x','×')} mm (${cn(cid).name})`,n,'ks',C.postCap,`krytka na hliníkový stĺpik ${size}`); });
   if(stats.wallAnch) push('Kotvy/hmoždinky pre adaptéry do tvárnic (odhad: 1 ks na 0,5 m výšky adaptéra)', stats.wallAnch,'ks',C.anchor,'nerezová kotva do betónu',true);
-  if(!SKU) push('Kotva M10 do betónu (4 ks na stĺpik)', stats.posts*4,'ks',C.anchor,'nerezová kotva M10');
+  const n70=stats.postList.filter(p=>p.size==='70x70').length;
+  if(!SKU){
+    push('Kotva M10 do betónu (4 ks na stĺpik)', (stats.posts-n70)*4,'ks',C.anchor,'nerezová kotva M10');
+    push('Hliníková kotviaca platňa pre stĺpik 70×70 (FG/BP120x120x10)', n70,'ks',C.basePlate,'kotviaca platňa 120x120x10 pre stĺpik 70x70',true);
+    push('Skrutka so zápustnou hlavou A2 M8×60 (platňa stĺpika, 4 ks na stĺpik)', n70*4,'ks',C.screwM8,'skrutka so zápustnou hlavou M8x60 A2',true);
+  }
   Object.entries(stats.byColor).forEach(([cid,b])=>{
     if(!b.slat.length) return;
     const col=cn(cid), k=col.decor?C.decorFactor:1;
@@ -1156,21 +1188,45 @@ function computeBOM(){
       const p3=mainP('krycia_lista',col.id,6000,C.coverStrip6m);
       push(`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`, na,'ks',p3.price,bsk(p3,'click-lock krycia lišta adaptéra'),p3.est,{sku:p3.sku,miss:p3.miss});
     } else {
-      const w=state.slatW, g=state.gap20;
+      const w=state.slatW, g=state.gap20, hz=state.orient==='h';
       const p1=mainP('lamela_'+w,col.id,6000,C.slatBars[w]*k);
       push(`Hliníková lamela 20×${w} (FG/S20x${w}), ${col.name}, ${barLabel}`, nb,'ks',p1.price,bsk(p1,'hliníková lamela 20x'+w),p1.est,{sku:p1.sku,miss:p1.miss});
-      const p2=mainP('adapter20',col.id,6000,C.adapter20Bar6m);
-      push(`Adaptér MODEL 20PRO pre 20 mm výplne (FG/AS20), ${col.name}, ${barLabel}`, na,'ks',p2.price,bsk(p2,'hliníkový plotový adaptér MODEL 20PRO'),p2.est,{sku:p2.sku,miss:p2.miss});
-      accFor('adapter20',col.id,{ks:na,pieces:nAd,m:tot});
-      const std=[0,20,30,50,100].includes(g), ct=g===0?'krycia_lista':(std?'krycia_'+g:'krycia_vlastna'), p3=mainP(ct,col.id,6000,C.coverStrip6m,g);
-      const cname=g===0?`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`:g===30?`Úzka dištančná krycia lišta, medzera 30 mm (FG/PC20x8-30), ${col.name}, ${barLabel}`:`Click-lock dištančná krycia lišta, medzera ${g} mm (FG/FC20-${g}), ${col.name}, ${barLabel}`;
-      push(cname, na,'ks',p3.price,bsk(p3,g===0?'click-lock krycia lišta adaptéra':g===30?'FG/PC20x8-30':'FG/FC20-'+g),g===0?p3.est:true,{sku:p3.sku,miss:p3.miss});
+      if(nAd>0){
+        const p2=mainP('adapter20',col.id,6000,C.adapter20Bar6m);
+        push(`Adaptér MODEL 20PRO pre 20 mm výplne (FG/AS20), ${col.name}, ${barLabel}`, na,'ks',p2.price,bsk(p2,'hliníkový plotový adaptér MODEL 20PRO'),p2.est,{sku:p2.sku,miss:p2.miss});
+        accFor('adapter20',col.id,{ks:na,pieces:nAd,m:tot,sl:b.slAd||0});
+        const pieceMode=hz&&(g===20||g===30);
+        const std=[0,20,30,50,100].includes(g), ct=(g===0||pieceMode)?'krycia_lista':(std?'krycia_'+g:'krycia_vlastna'), p3=mainP(ct,col.id,6000,C.coverStrip6m,g);
+        const cname=(g===0||pieceMode)?`Click-lock krycia lišta adaptéra (FG/A2F20x14), ${col.name}, ${barLabel}`:`Click-lock dištančná krycia lišta, medzera ${g} mm (FG/FC20-${g}), ${col.name}, ${barLabel}`;
+        push(cname, na,'ks',p3.price,bsk(p3,(g===0||pieceMode)?'click-lock krycia lišta adaptéra':'FG/FC20-'+g),(g===0||pieceMode)?p3.est:true,{sku:p3.sku,miss:p3.miss});
+      }
+      /* sada „so stĺpikmi“ / „s adaptérom“ – krátke dištančné lišty a krycie lišty stĺpikov */
+      const sp=(b.spP||0)+(b.spA||0);
+      if(hz && sp>0){
+        const stn=`Dištančná krycia lišta úzka 20×8, kus ${g} mm (FG/PC20x8-${g}), ${col.name}`;
+        if(SKU) accFor('distancia',col.id,{ks:sp,gap:g});
+        else push(stn, sp,'ks',C.spacer,`FG/PC20x8-${g}`, g!==20&&g!==30);
+      }
+      if(hz && b.pcov && b.pcov.length){
+        const lm=new Map(); b.pcov.forEach(L=>{ const mm=Math.round(L*1000); lm.set(mm,(lm.get(mm)||0)+1); });
+        [...lm.entries()].sort((x,y)=>x[0]-y[0]).forEach(([mm,n])=>{
+          const fbp=C.coverStrip6m*mm/6000;
+          if(SKU) accFor('krycia_stlpik',col.id,{ks:n,len:mm,fbp});
+          else push(`Krycia lišta úzka 20×8 pre stĺpikové profily, ${mm} mm (FG/PC20x8-${mm}), ${col.name}`, n,'ks',fbp,`FG/PC20x8-${mm}`, true);
+        });
+      }
     }
     if(!SKU && state.extras && nAd>0){
-      const caps=nAd*2;
-      push(m40?`Krytka adaptéra MODEL 40 (FG/CA60x40), ${col.name}, horný a spodný koniec`:`Krytka adaptéra MODEL 20PRO (FG/CA40x34), ${col.name}, horný a spodný koniec`,
-        caps,'ks',m40?C.cap40:C.cap20, m40?'hliníková krytka adaptéra model 40':'hliníková krytka adaptéra MODEL 20PRO', true);
-      push(`Nerezové skrutky A2 4,2×22 (krytky a adaptéry, ${col.name})`, caps*2+nAd*4,'ks',C.screw,'nerezové skrutky A2 4,2x22', true);
+      if(m40||state.orient!=='h'){
+        const caps=nAd*2;
+        push(m40?`Krytka adaptéra MODEL 40 (FG/CA60x40), ${col.name}, horný a spodný koniec`:`Krytka adaptéra MODEL 20PRO (FG/CA40x34), ${col.name}, horný a spodný koniec`,
+          caps,'ks',m40?C.cap40:C.cap20, m40?'hliníková krytka adaptéra model 40':'hliníková krytka adaptéra MODEL 20PRO', true);
+        push(`Nerezové skrutky A2 4,2×22 (krytky a adaptéry, ${col.name})`, caps*2+nAd*4,'ks',C.screw,'nerezové skrutky A2 4,2x22', true);
+      } else {
+        push(`Krytka adaptéra MODEL 20PRO (FG/CA40x34), ${col.name}, 1 ks na adaptér`, nAd,'ks',C.cap20,'hliníková krytka adaptéra MODEL 20PRO', false);
+        push(`Skrutka samovrtná A2 4,2×13 (lamely do adaptéra, 4 ks na lamelu), ${col.name}`, (b.slAd||0)*4,'ks',C.screw13,'skrutka samovrtná A2 4,2x13', false);
+        push(`Skrutka do plechu TORX A2 4,2×22 (FG/A-DIN 7982C, krytky adaptérov, 2 ks na adaptér), ${col.name}`, nAd*2,'ks',C.screw,'skrutka do plechu TORX A2 4,2x22', false);
+      }
     }
   });
   const gf=m40?C.louvreGateFactor:1;
@@ -1636,7 +1692,7 @@ function importRecipes(rows,h){
   const idx=names=>h.findIndex(c=>names.some(n=>c.startsWith(n)));
   const it=idx(['prvok']), is=idx(['katalog','sablona','sku']), iq=idx(['mnozstvo','mnoz']), ir=idx(['pravidlo']), ie=idx(['lenpri','doplnk']), inm=idx(['popis','poznamka','nazov']);
   if(it<0||is<0){ return 'Zostavy: chýba stĺpec „Prvok“ alebo „Katalógové číslo“.'; }
-  const ruleMap=t=>{ t=nd(t); if(t.startsWith('hlav')) return 'hlavny'; if(t.includes('rez')) return 'na_rez'; if(t.includes('bm')||t.includes('meter')) return 'na_bm'; if(t.startsWith('pev')) return 'pevne'; return 'na_kus'; };
+  const ruleMap=t=>{ t=nd(t); if(t.startsWith('hlav')) return 'hlavny'; if(t.includes('lamel')) return 'na_lamela'; if(t.includes('rez')) return 'na_rez'; if(t.includes('bm')||t.includes('meter')) return 'na_bm'; if(t.startsWith('pev')) return 'pevne'; return 'na_kus'; };
   const out=[];
   for(let i=1;i<rows.length;i++){
     const c=rows[i]; const t=nd(c[it]).replace(/^(.*)$/,x=>x); const sku=(c[is]||'').trim();
@@ -1680,7 +1736,7 @@ function updateSkuInfo(){
   $('skuInfo').textContent = n ? `Katalóg: ${n} katalógových čísel · Zostavy: ${RECIPES?RECIPES.length+' vlastných riadkov':'predvolené'} · režim katalógových čísel je ZAPNUTÝ.` : 'Katalóg nie je nahraný – používajú sa vstavané orientačné ceny.';
 }
 function recipesText(){
-  return 'Prvok;Katalógové číslo (šablóna);Množstvo;Pravidlo;Len pri doplnkoch;Popis\n'+recs().map(r=>[r.t,r.sku,String(r.q).replace('.',','),{hlavny:'hlavný',na_kus:'na kus',na_rez:'na rez',na_bm:'na bm',pevne:'pevné'}[r.rule]||r.rule,r.extra,r.nm].join(';')).join('\n');
+  return 'Prvok;Katalógové číslo (šablóna);Množstvo;Pravidlo;Len pri doplnkoch;Popis\n'+recs().map(r=>[r.t,r.sku,String(r.q).replace('.',','),{hlavny:'hlavný',na_kus:'na kus',na_rez:'na rez',na_lamela:'na lamelu',na_bm:'na bm',pevne:'pevné'}[r.rule]||r.rule,r.extra,r.nm].join(';')).join('\n');
 }
 function priceTemplate(){
   return 'kluc;nazov;jednotka;cena\n'+PRICE_ITEMS.map(it=>`${it.k};${it.n};${it.u};${String(+getP(it).toFixed(4)).replace('.',',')}`).join('\n');
@@ -1718,7 +1774,7 @@ $('xlsDl').onclick=()=>{
      'Farby: R7016 antracit, R9005 čierna, R8017 hnedá, R9006 sivá, N natural, W01/W02/W03 drevodekor.',
      'Cena závisí od dĺžky kusu (napr. 6000 mm vs. 120 mm). Stránka hľadá dĺžku zo šablóny; ak v cenníku nie je, prepočíta pomerne a upozorní.',
      'List „Zostavy“: Prvok = moje označenie, Katalógové číslo (šablóna) = tvoje číslo z ERP ({F} = farba, * = ľubovoľný text).',
-     'Pravidlo: hlavný = samotný produkt; na kus = Množstvo × počet kusov; na rez = × počet nastrihnutých kusov; na bm = × metre; pevné = raz.',
+     'Pravidlo: hlavný = samotný produkt; na kus = Množstvo × počet kusov; na rez = × počet nastrihnutých kusov; na lamelu = × počet lamiel v poliach s adaptérom; na bm = × metre; pevné = raz.',
      'Len pri doplnkoch ANO = započíta sa, len keď sú zapnuté „Doplnky“. Riadky „ODHAD“ oprav podľa ERP.',
      'Ak set stĺpika už obsahuje krytku alebo lišty, daný riadok zmaž (inak sa počíta dvakrát).'].map(x=>[x]);
     const ws0=XLSX.utils.aoa_to_sheet(nav); ws0['!cols']=[{wch:140}]; XLSX.utils.book_append_sheet(wb,ws0,'Návod');
@@ -1726,7 +1782,7 @@ $('xlsDl').onclick=()=>{
       ['FG/P50x60-6000-R7016','Stĺpik 50x60 set, 6 m, antracit (UKÁŽKA)',57],['FG/PRO70x70-6000-R7016','Stĺpik PRO 70x70, 6 m, antracit (UKÁŽKA)',90],
       ['FG/S20x120x1,2-2000-R7016','Lamela 20x120, 2 m, antracit (UKÁŽKA)',15],['FG/S20x120x1,2-6000-R7016','Lamela 20x120, 6 m, antracit (UKÁŽKA)',45]];
     const ws1=XLSX.utils.aoa_to_sheet(cen); ws1['!cols']=[{wch:34},{wch:60},{wch:16}]; XLSX.utils.book_append_sheet(wb,ws1,'Cenník');
-    const pm={hlavny:'hlavný',na_kus:'na kus',na_rez:'na rez',na_bm:'na bm',pevne:'pevné'};
+    const pm={hlavny:'hlavný',na_kus:'na kus',na_rez:'na rez',na_lamela:'na lamelu',na_bm:'na bm',pevne:'pevné'};
     const zos=[['Prvok','Katalógové číslo (šablóna)','Množstvo','Pravidlo','Len pri doplnkoch','Popis']].concat(DEFAULT_RECIPES.map(r=>[r.t,r.sku,r.q,pm[r.rule]||r.rule,r.extra,r.nm]));
     const ws2=XLSX.utils.aoa_to_sheet(zos); ws2['!cols']=[{wch:18},{wch:34},{wch:11},{wch:12},{wch:16},{wch:80}]; XLSX.utils.book_append_sheet(wb,ws2,'Zostavy');
     XLSX.writeFile(wb,'cennik-zostavy-sablona.xlsx');
