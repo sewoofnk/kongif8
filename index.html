@@ -241,7 +241,7 @@
       </div>
       <textarea id="inq" placeholder="Tu sa zobrazí text dopytu…" readonly style="margin-top:10px"></textarea>
       <div class="btns" style="margin-top:8px"><button id="copyInq">Skopírovať dopyt</button> <a id="mailto" href="#" target="_blank" rel="noopener">Otvoriť v e-mailovom programe</a></div>
-      <div class="note">Dopyt pošli na <b>lubomir.petruska@umakov.sk</b> alebo zavolaj na <b>+421 915 093 533</b> (kontakt z produktových stránok umakov). <span id="inqMsg"></span></div>
+      <div class="note">Dopyt pošli svojmu obchodníkovi v umakov (kontakt nájdeš na produktových stránkach umakov.sk). <span id="inqMsg"></span></div>
       <div class="sep"></div>
       <label for="cfgCode">Kód konfigurácie (uloženie a načítanie)</label>
       <textarea id="cfgCode" placeholder="Stlač „Uložiť“ a kód si skopíruj. Na načítanie ho sem vlož a stlač „Načítať“."></textarea>
@@ -544,7 +544,7 @@ function build(){
   const matsFor=id=>matCache[id]||(()=>{ const c=COLORS.find(x=>x.id===id); return matCache[id]={frame:mkMat(c.decor?'#3a3d40':c.hex), fill:mkMat(c.hex,c.decor?{metalness:.05,roughness:.8}:{}), post:mkMat(c.decor?'#3a3d40':c.hex)}; })();
   const grassMat = envMat('#7fa66b');
   const L = layout(); lastLayout = L;
-  stats = {posts:0, postList:[], upgraded:0, byColor:{}, slatM:0, wicket:[], slide:[], swing:[], fenceM:0, sections:0};
+  stats = {gateFill:new Map(), posts:0, postList:[], upgraded:0, byColor:{}, slatM:0, wicket:[], slide:[], swing:[], fenceM:0, sections:0};
 
   const bc=id=>stats.byColor[id]||(stats.byColor[id]={slat:[],adapter:[]});
 
@@ -633,7 +633,7 @@ function build(){
     }
     else if(s.type==='wicket'){
       const w=x1-x0-0.02, h=H-clear-0.02;
-      const leaf=makeLeaf(w,h,frameMat,fillMat);
+      curPieces=[]; const leaf=makeLeaf(w,h,frameMat,fillMat); stats.gateFill.set(s,{leaves:1,lens:curPieces.slice()}); curPieces=null;
       const pivot=new THREE.Group();
       pivot.position.y=e0+clear;
       if(s.hinge==='R'){ pivot.position.x=x1-0.01; leaf.position.x=-w; }
@@ -650,15 +650,16 @@ function build(){
       const half=(x1-x0-0.03)/2, h=H-clear-0.02;
       const Lg=new THREE.Group(), Rg=new THREE.Group();
       Lg.position.set(x0+0.01,e0+clear,0); Rg.position.set(x1-0.01,e0+clear,0);
-      const lf=makeLeaf(half,h,frameMat,fillMat); Lg.add(lf);
+      curPieces=[]; const lf=makeLeaf(half,h,frameMat,fillMat); Lg.add(lf);
       const rf=makeLeaf(half,h,frameMat,fillMat); rf.position.x=-half; Rg.add(rf);
+      stats.gateFill.set(s,{leaves:2,lens:curPieces.slice()}); curPieces=null;
       sg.add(Lg); sg.add(Rg);
       animators.push(o=>{ Lg.rotation.y=o*Math.PI*0.48; Rg.rotation.y=-o*Math.PI*0.48; });
       stats.swing.push(s);
     }
     else if(s.type==='slide'){
       const w=x1-x0-0.02, h=H-clear-0.04;
-      const leaf=makeLeaf(w,h,frameMat,fillMat);
+      curPieces=[]; const leaf=makeLeaf(w,h,frameMat,fillMat); stats.gateFill.set(s,{leaves:1,lens:curPieces.slice()}); curPieces=null;
       const g=new THREE.Group();
       g.position.set(x0+0.01,e0+clear+0.02,-(pb/2+0.045));
       g.add(leaf);
@@ -829,7 +830,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='1.2';
+const APP_VERSION='1.3';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -946,14 +947,16 @@ function computeBOM(){
     }
   });
   const gf=m40?C.louvreGateFactor:1;
-  const gateWarn=[], gateUsed=new Map();
+  const gateWarn=[], gateUsed=new Map(), gateFill=[];
   let nW0=0,nSw0=0,nSl0=0;
   /* brána/bránka ako hotový set; vráti true, ak sa našiel */
   const gateSet=(s,type,fbName,fbPrice)=>{
     const H=segH(s), cid=colOf(s), col=cn(cid), n=state.segs.indexOf(s)+1;
-    const g=m40?null:pickGate(type,s.len,H,s.motor);
+    const fillOK=state.model==='20'&&state.slatW===100&&state.gap20===20&&state.orient==='h';
+    const g=(m40||!fillOK)?null:pickGate(type,s.len,H,s.motor);
     if(!g){
-      gateWarn.push(m40?`Prvok ${n}: pre model 40 nie sú v konfigurátore hotové sety brán – cena je orientačná podľa šírky.`:`Prvok ${n}: rozmer ${fmt1(s.len)}×${fmt1(H)} m nezodpovedá žiadnemu setu z katalógu (max. prechod/výška setu je pevná) – cena je orientačná za meter, brána bude na zákazku.`);
+      if(!m40&&!fillOK) gateWarn.push(`Prvok ${n}: hotové sety brán majú vodorovnú výplň 20×100 mm s medzerou 20 mm; pri inej výplni je brána počítaná orientačne za meter.`);
+      else gateWarn.push(m40?`Prvok ${n}: pre model 40 nie sú v konfigurátore hotové sety brán – cena je orientačná podľa šírky.`:`Prvok ${n}: rozmer ${fmt1(s.len)}×${fmt1(H)} m nezodpovedá žiadnemu setu z katalógu (max. prechod/výška setu je pevná) – cena je orientačná za meter, brána bude na zákazku.`);
       return false;
     }
     const tpl=g.sku.replace('R7016','{F}');
@@ -964,6 +967,11 @@ function computeBOM(){
     if(g.estPass) gateWarn.push(`Prvok ${n}: prechod setu ${g.sku} je odhad – overte u predajcu.`);
     push(`${g.name}, ${col.name}`,1,'set',price,sku||g.sku,est,{sku:sku,miss:ms,gate:g.sku});
     gateUsed.set(g.sku,g);
+    const fi=stats.gateFill.get(s);
+    if(fi){
+      const n0=(g.parts||[]).filter(p=>/^FG\/S20x/.test(p[1]||'')).reduce((a,p)=>a+p[0],0);
+      gateFill.push(`Prvok ${n} (${fmt1(s.len)}×${fmt1(H)} m): výplň prepočítaná na zadaný rozmer = ${fi.lens.length} lamiel 20×${state.slatW} (${groupPieces(fi.lens)})`+(n0?`; set obsahuje ${n0} ks pre max. rozmer`:'')+(fi.lens.length<n0?` – ${n0-fi.lens.length} lamiel zostane navyše`:'')+'.');
+    }
     if(s.len<g.pass-0.3) gateWarn.push(`Prvok ${n}: set ${g.sku} je pre prechod ${fmt(g.pass)} m a výšku ${fmt(g.maxH)} m – na stavbe sa skracuje (výplne a profily).`);
     return true;
   };
@@ -999,7 +1007,7 @@ function computeBOM(){
     push('Dorazový profil posuvnej brány', nSl0,'ks',C.stopProfile,'hliníkový dorazový profil brány', true);
     push('Vodiaca kladka D42 posuvnej brány', nSl0*2,'ks',C.guideRoller,'kladka vodiaca D42', true);
   }
-  window.__gatewarn=gateWarn; window.__gateused=[...gateUsed.values()];
+  window.__gatefill=gateFill; window.__gatewarn=gateWarn; window.__gateused=[...gateUsed.values()];
   if(SKU){
     accMap.forEach(e=>{ const qty=Math.ceil(e.qty-1e-9); if(e.miss) miss.push(e.tpl);
       push(e.name+(e.sku?'':' (kat. číslo nie je v cenníku)'),qty,'ks',e.price,e.sku||e.tpl,e.est,{sku:e.sku,miss:e.miss}); });
@@ -1035,13 +1043,14 @@ function renderBOM(){
   const cuts=cutPlan();
   const orderRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}${l.sku?`<br><small style="color:var(--mut)">${l.sku}</small>`:''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
   const hasEst=lines.some(l=>l.est);
-  const missing=window.__missing||[], lenwarn=window.__lenwarn||[], gwarn=window.__gatewarn||[], gused=window.__gateused||[];
+  const missing=window.__missing||[], lenwarn=window.__lenwarn||[], gwarn=window.__gatewarn||[], gused=window.__gateused||[], gfill=window.__gatefill||[];
   $('order').innerHTML = lines.length ? `
     <table><thead><tr><th>Položka</th><th class="n">Počet</th></tr></thead><tbody>${orderRows}</tbody></table>
     ${cuts.length?`<div class="note"><b>Rezný plán</b> (rez 4 mm, výpočet z reálnych rozmerov polí):<br>${cuts.join('<br>')}</div>`:''}
     ${skuOn()?'<div class="note">Pozor na dĺžky: ceny v cenníku závisia od dĺžky kusu (napr. 6000 mm tyč alebo 120 mm kus). Stránka berie z katalógu dĺžku podľa katalógového čísla; stĺpiky sa režú zo 6 m kusu a cena sa počíta pomerne k potrebnej dĺžke.</div>':''}
     ${gwarn.length?`<div class="warn">${gwarn.join('<br>')}</div>`:''}
-    ${gused.length?`<details><summary>Obsah použitých setov brán</summary>${gused.map(g=>`<div class="note"><b>${g.sku}</b> – ${g.name}<br>${g.parts.length?g.parts.map(p=>`${p[0]}× ${p[1]?p[1]+' – ':''}${p[2]}`).join('<br>'):'obsah setu nemám k dispozícii'}</div>`).join('')}</details>`:''}
+    ${gfill.length?`<div class="note"><b>Výplň brán prepočítaná podľa rozmeru</b> (sety sú pre max. rozmer, na stavbe sa skracujú):<br>${gfill.join('<br>')}</div>`:''}
+    ${gused.length?`<details><summary>Obsah použitých setov brán (pre max. rozmer)</summary>${gused.map(g=>`<div class="note"><b>${g.sku}</b> – ${g.name}<br>${g.parts.length?g.parts.map(p=>`${p[0]}× ${p[1]?p[1]+' – ':''}${p[2]}`).join('<br>'):'obsah setu nemám k dispozícii'}</div>`).join('')}</details>`:''}
     ${lenwarn.length?`<div class="warn">${lenwarn.slice(0,8).join('<br>')}</div>`:''}
     ${missing.length?`<div class="warn">Tieto katalógové čísla sa v cenníku nenašli (cena je odhad alebo 0): ${missing.slice(0,12).join(', ')}${missing.length>12?' …':''}</div>`:''}
     ${hasEst?'<div class="note">* Množstvo alebo cena je odhad – overte u predajcu (najmä, či nie je súčasťou setu brány).</div>':''}
@@ -1251,7 +1260,7 @@ $('copy').onclick=()=>copyText(window.__bomText,$('copied'),'Skopírované.');
 /* ===== dopyt ===== */
 $('mkInq').onclick=()=>{
   const t=buildInquiry(); $('inq').value=t;
-  $('mailto').href='mailto:lubomir.petruska@umakov.sk?subject='+encodeURIComponent('Dopyt – hliníkové oplotenie')+'&body='+encodeURIComponent(t);
+  $('mailto').href='mailto:?subject='+encodeURIComponent('Dopyt – hliníkové oplotenie')+'&body='+encodeURIComponent(t);
   $('inqMsg').textContent='';
 };
 $('copyInq').onclick=()=>{ if(!$('inq').value) $('mkInq').click(); $('inq').select(); copyText($('inq').value,$('inqMsg'),'Dopyt skopírovaný.'); };
