@@ -291,7 +291,7 @@
   <button id="installBtn" class="installBtn" type="button" hidden>📲 Inštalovať aplikáciu</button>
 </header>
 <section id="step1">
-  <h2>Vyberte východiskovú šablónu</h2>
+  <h2>Vyberte pôdorys</h2>
   <div class="tpls">
     <div class="tpl"><div class="thumb"><svg viewBox="0 0 200 120"><rect x="20" y="20" width="160" height="80" fill="#e9ebec"/><path d="M20 98H180" stroke="#222" stroke-width="5" fill="none"/></svg></div><div class="tn">Rovný plot</div><button class="primary" data-tpl="straight">VYBRAŤ</button></div>
     <div class="tpl"><div class="thumb"><svg viewBox="0 0 200 120"><rect x="20" y="20" width="160" height="80" fill="#e9ebec"/><path d="M20 98H180V22" stroke="#222" stroke-width="5" fill="none"/></svg></div><div class="tn">Pôdorys L</div><button class="primary" data-tpl="L">VYBRAŤ</button></div>
@@ -305,9 +305,9 @@
 <div class="app" id="app">
   <div class="panel">
    <div class="pbody">
-    <nav class="jump"><a href="#c1">Parametre</a><a href="#c2">Prvky</a><a href="#c3">Súpis a cena</a><a href="#c5">Dopyt</a><a href="#priceCard">Cenník</a><a href="#reportCard">Výkres</a></nav>
+    <nav class="jump"><a href="#c2">Rozmiestnenie</a><a href="#c1">Dizajn</a><a href="#c3">Súpis a cena</a><a href="#c5">Dopyt</a><a href="#priceCard">Cenník</a><a href="#reportCard">Výkres</a></nav>
     <div class="card" id="c1" data-step="3">
-      <h2>Konfigurácia výplne</h2>
+      <h2>Dizajn – výplň, farby, stĺpiky</h2>
       <label for="model">Systém výplne</label>
       <select id="model">
         <option value="20">Model 20 – lamelový systém</option>
@@ -387,8 +387,8 @@
     </div>
 
     <div class="card" id="c2" data-step="2">
-      <h2>Skladba oplotenia</h2>
-      <div class="btns" style="margin-bottom:10px">
+      <h2>Rozmiestnenie plotu, brán a bránok</h2>
+      <div class="btns" style="margin-bottom:10px;display:none">
         <button data-preset="straight">Rovný</button>
         <button data-preset="L">Tvar L</button>
         <button data-preset="U">Tvar U</button>
@@ -1447,7 +1447,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.1';
+const APP_VERSION='5.2';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
@@ -2433,7 +2433,7 @@ $('printBtn').onclick=()=>{ renderReport(); try{ window.print(); }catch(_){ $('p
 
 /* ================= Štart ================= */
 /* ================= Sprievodca: kroky, výber šablóny, dlaždice ================= */
-const STEP_NAMES=['Prechádzať','Dizajn','Konfigurovať','Súhrn'];
+const STEP_NAMES=['Pôdorys','Rozmiestnenie','Dizajn','Súhrn'];
 let curStep=1;
 function renderSteps(){
   $('steps').innerHTML=STEP_NAMES.map((n,i)=>{
