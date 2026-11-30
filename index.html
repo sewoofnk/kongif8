@@ -1289,7 +1289,7 @@ const _v=new THREE.Vector3();
 const dimSvg=document.createElementNS('http://www.w3.org/2000/svg','svg'); dimSvg.id='dimSvg'; stage.appendChild(dimSvg);
 function updateDims(){
   if(!lastLayout||!lastLayout.arr||!lastLayout.arr.length){ if(dimSvg.style.display!=='none') dimSvg.style.display='none'; return; }
-  const W=stage.clientWidth, H=stage.clientHeight; let o='';
+  const W=stage.clientWidth, H=stage.clientHeight; let o=''; const labs=[], mob=W<640;
   const P=(x,z)=>{ _v.set(x,0.02,z).project(camera); return [(_v.x*0.5+0.5)*W,(-_v.y*0.5+0.5)*H]; };
   const f=n=>Math.round(n*1000)+' mm';
   const dim=(ax,az,bx,bz,ox,oz,label,cls,act)=>{
@@ -1299,7 +1299,7 @@ function updateDims(){
     o+=`<line class="${big?'':'fl'}" x1="${c0}" y1="${c1}" x2="${d0}" y2="${d1}"/>`;
     const tk=(x,y,qx,qy)=>{ const dx=d0-c0, dy=d1-c1, l=Math.hypot(dx,dy)||1, nx=-dy/l*4, ny=dx/l*4; return `<line class="${big?'':'fl'}" x1="${x-nx}" y1="${y-ny}" x2="${x+nx}" y2="${y+ny}"/>`; };
     o+=tk(c0,c1)+tk(d0,d1);
-    o+=`<text class="${cls||''}${act?' cl':''}"${act?` data-act='${JSON.stringify(act)}'`:''} x="${(c0+d0)/2}" y="${(c1+d1)/2-4}" text-anchor="middle">${label}</text>`;
+    labs.push({x:(c0+d0)/2,y:(c1+d1)/2-4,cls:cls||'',act,label:mob?String(label).replace(/ mm$/,'').replace('prvok ','').replace('brána celkom','celkom').replace('pole ','p'):label});
   };
   lastLayout.arr.forEach(sp=>{
     const s=sp.s, c=Math.cos(sp.phi), sn=Math.sin(sp.phi);
@@ -1317,6 +1317,12 @@ function updateDims(){
       }
     }
   });
+  /* texty sa nesmú prekrývať: zoradené podľa x, pri kolízii sa posunú nižšie */
+  labs.sort((a,b)=>a.x-b.x); const placed=[];
+  labs.forEach(l=>{ const w=l.label.length*(l.cls==='f'?5.4:6.4)+6; l.w=w; let guard=0;
+    while(guard++<12 && placed.some(q=>Math.abs(q.x-l.x)<(q.w+w)/2 && Math.abs(q.y-l.y)<13)) l.y+=13;
+    placed.push(l);
+    o+=`<text class="${l.cls}${l.act?' cl':''}"${l.act?` data-act='${JSON.stringify(l.act)}'`:''} x="${l.x}" y="${l.y}" text-anchor="middle">${l.label}</text>`; });
   if(o!==dimSvg._o){ dimSvg.innerHTML=o; dimSvg._o=o; } dimSvg.style.display='block';
 }
 /* úprava rozmeru kliknutím na kótu */
@@ -1447,7 +1453,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.3';
+const APP_VERSION='5.4';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
