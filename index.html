@@ -1007,7 +1007,7 @@ function build(){
       const br=new THREE.Mesh(unit,zinc); const Ld=Math.hypot(dxl,dyl);
       br.scale.set(Ld,0.025,0.025); br.position.set(bx+dxl/2,h*0.85+dyl/2,-0.1); br.rotation.z=Math.atan2(dyl,dxl); g.add(br);   // napínač
       const t0=sx0+0.01+(dir>0?w+tl-0.15:-tl+0.05);
-      [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
+      if(tl>0) [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
       if(tl>0) box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
       let mx=0;
       if(sp.gapAfter>0) decoWall(len+pa/2+0.02, sp.gapAfter-pa-0.04);        // múr v priestore, kam sa brána otvára
@@ -1476,7 +1476,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='6.2';
+const APP_VERSION='6.3';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
