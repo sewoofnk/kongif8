@@ -229,6 +229,12 @@
     #step1 h2{font-size:22px}
   }
 
+  #dimSvg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4}
+  #dimSvg text{font:600 12px system-ui,Arial,sans-serif;fill:#1b2a33;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+  #dimSvg text.f{font-weight:500;font-size:10.5px;fill:#55656f}
+  #dimSvg line{stroke:#1b5e4b;stroke-width:1.2}
+  #dimSvg line.ext{stroke:#6c7b84;stroke-dasharray:4 3;stroke-width:1}
+  #dimSvg line.fl{stroke:#8a98a1;stroke-width:1}
   #dimDlg{position:fixed;inset:0;background:rgba(20,28,32,.5);z-index:90;display:grid;place-items:center;padding:12px}
   #dimDlg[hidden]{display:none}
   .dbox{background:#fff;border-radius:6px;width:min(680px,100%);max-height:92vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -1144,6 +1150,37 @@ const addEnd=document.createElement('button'); addEnd.id='addEnd'; addEnd.textCo
 const addStart=document.createElement('button'); addStart.id='addStart'; addStart.textContent='＋ Pridať'; stage.appendChild(addStart);
 const addMenu=document.createElement('div'); addMenu.id='addMenu'; addMenu.hidden=true; stage.appendChild(addMenu);
 const _v=new THREE.Vector3();
+/* kóty v pohľade zhora */
+const dimSvg=document.createElementNS('http://www.w3.org/2000/svg','svg'); dimSvg.id='dimSvg'; stage.appendChild(dimSvg);
+function updateDims(){
+  if(!lastLayout||!lastLayout.arr||!lastLayout.arr.length||!(cam.phi<0.45)){ if(dimSvg.style.display!=='none') dimSvg.style.display='none'; return; }
+  const W=stage.clientWidth, H=stage.clientHeight; let o='';
+  const P=(x,z)=>{ _v.set(x,0.02,z).project(camera); return [(_v.x*0.5+0.5)*W,(-_v.y*0.5+0.5)*H]; };
+  const f=n=>Math.round(n*1000)+' mm';
+  const dim=(ax,az,bx,bz,ox,oz,label,cls)=>{
+    const [a0,a1]=P(ax,az), [b0,b1]=P(bx,bz), [c0,c1]=P(ax+ox,az+oz), [d0,d1]=P(bx+ox,bz+oz);
+    const big=cls!=='f';
+    if(big) o+=`<line class="ext" x1="${a0}" y1="${a1}" x2="${c0}" y2="${c1}"/><line class="ext" x1="${b0}" y1="${b1}" x2="${d0}" y2="${d1}"/>`;
+    o+=`<line class="${big?'':'fl'}" x1="${c0}" y1="${c1}" x2="${d0}" y2="${d1}"/>`;
+    const tk=(x,y,qx,qy)=>{ const dx=d0-c0, dy=d1-c1, l=Math.hypot(dx,dy)||1, nx=-dy/l*4, ny=dx/l*4; return `<line class="${big?'':'fl'}" x1="${x-nx}" y1="${y-ny}" x2="${x+nx}" y2="${y+ny}"/>`; };
+    o+=tk(c0,c1)+tk(d0,d1);
+    o+=`<text class="${cls||''}" x="${(c0+d0)/2}" y="${(c1+d1)/2-4}" text-anchor="middle">${label}</text>`;
+  };
+  lastLayout.arr.forEach(sp=>{
+    const s=sp.s, c=Math.cos(sp.phi), sn=Math.sin(sp.phi);
+    const ax=sp.px, az=sp.pz, bx=sp.px+c*sp.len, bz=sp.pz-sn*sp.len;
+    const ox=sn*0.9, oz=c*0.9;          // odsadenie na vonkajšiu stranu (lokálne +z)
+    const nm=s.type==='fence'?'':(s.type==='wicket'?'bránka ':'brána ');
+    dim(ax,az,bx,bz,ox,oz,nm+f(sp.len));
+    if(s.type==='fence'){
+      const xs=sp.xs||fieldXs(s);
+      if(xs.length>2) for(let k=0;k<xs.length-1;k++){
+        dim(sp.px+c*xs[k],sp.pz-sn*xs[k],sp.px+c*xs[k+1],sp.pz-sn*xs[k+1],sn*0.4,c*0.4,f(xs[k+1]-xs[k]),'f');
+      }
+    }
+  });
+  dimSvg.innerHTML=o; dimSvg.style.display='block';
+}
 function updateAddEnd(){
   if(!lastLayout||!lastLayout.arr||!lastLayout.arr.length){ addEnd.style.display='none'; addStart.style.display='none'; return; }
   const sp=lastLayout.arr[lastLayout.arr.length-1];
@@ -1216,7 +1253,7 @@ function resize(){
 new ResizeObserver(resize).observe(stage);
 
 function loop(){
-  updateAddEnd();
+  updateAddEnd(); updateDims();
   const t = state.open?1:0;
   openAmt += (t-openAmt)*0.08;
   if(Math.abs(t-openAmt)<0.001) openAmt=t;
@@ -1243,7 +1280,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.4';
+const APP_VERSION='3.5';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
