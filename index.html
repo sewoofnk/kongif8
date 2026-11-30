@@ -1436,7 +1436,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.8';
+const APP_VERSION='4.9';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
@@ -1625,8 +1625,9 @@ function computeBOM(){
     let price=g.price, sku=f?f.item.sku:(anth?g.sku:null), est=false, ms=false;
     if(f) price=f.item.p; else { if(SKU){ miss.push(tpl.replace('{F}',(COLCODE[cid]||[''])[0])); ms=true; } if(!anth){ est=true; gateWarn.push(`Prvok ${n}: set ${g.sku} je v antracite; cena pre farbu ${col.name} je len orientačná – overte katalógové číslo.`); } }
     if(g.estPass) gateWarn.push(`Prvok ${n}: prechod setu ${g.sku} je odhad – overte u predajcu.`);
-    const fi0=stats.gateFill.get(s), fn=fi0?fi0.lens.length:0, parts0=g.parts||[];
-    if(state.gatePieces!==false && parts0.length){
+    const fi0=stats.gateFill.get(s), fn=fi0?fi0.lens.length:0; let parts0=g.parts||[], motorDiff=0, asPieces=false;
+    if(!parts0.length){ const sib=GATE_SETS.find(x=>x!==g&&x.type===g.type&&x.maxW===g.maxW&&x.maxH===g.maxH&&x.parts&&x.parts.length); if(sib){ parts0=sib.parts; if(g.motor&&!sib.motor) motorDiff=Math.max(0,g.price-sib.price); } }
+    if(state.gatePieces!==false && parts0.length){ asPieces=true;
       /* brána na kusy: namiesto setu konkrétne kusy; výplň a súvisiace drobnosti sa prepočítajú na zadaný rozmer */
       const slatParts=parts0.filter(p=>/^FG\/S20x/.test(p[1]||'')), n0=slatParts.reduce((a,p)=>a+p[0],0);
       const r=(fn>0&&n0>0&&fn<n0)?fn/n0:1;
@@ -1646,12 +1647,13 @@ function computeBOM(){
         if(/pc20x8-6000/.test(t)) return 17; if(/pc20x8/.test(t)) return 6; if(/ug54|ug-|horný vodiaci/.test(t)) return 45;
         if(/h02-|spodný vodiaci/.test(t)) return 90; if(/hrebe/.test(t)) return 3.5; if(/koliesk/.test(t)) return 8;
         if(/krytk/.test(t)) return 3; return 8; };
-      const estSum=unk.reduce((a,x)=>a+x.q*ue(x),0), left=Math.max(0,price-known), sc=(estSum>0&&left>0)?left/estSum:1;
+      const estSum=unk.reduce((a,x)=>a+x.q*ue(x),0), left=Math.max(0,price-motorDiff-known), sc=(estSum>0&&left>0)?left/estSum:1;
       rows.forEach(x=>push(x.nm+` (brána – prvok ${n})`,x.q,'ks',x.pr!=null?x.pr:Math.round(ue(x)*sc*100)/100,x.psku||x.nm,x.pr==null,{sku:x.psku||null,gatePiece:true}));
+      if(motorDiff>0) push(`Pohon posuvnej brány s ovládačmi (rozdiel setu s pohonom a bez pohonu) (brána – prvok ${n})`,1,'ks',motorDiff,'pohon posuvnej brány',true,{gatePiece:true});
       gateWarn.push(`Prvok ${n}: brána je rozpísaná na kusy zo setu ${g.sku} (set stojí ${fmt(price)} €). Ceny kusov z cenníka; kusy bez katalógovej ceny sú odhad (*). Výplň a drobný materiál sú prepočítané na zadaný rozmer.`);
     } else
     push(`${g.name}, ${col.name}`,1,'set',price,sku||g.sku,est,{sku:sku,miss:ms,gate:g.sku,parts:g.parts||[],fillN:((stats.gateFill.get(s)||{lens:[]}).lens||[]).length});
-    gateUsed.set(g.sku,g);
+    if(!asPieces) gateUsed.set(g.sku,g);
     const fi=stats.gateFill.get(s);
     if(fi){
       const n0=(g.parts||[]).filter(p=>/^FG\/S20x/.test(p[1]||'')).reduce((a,p)=>a+p[0],0);
