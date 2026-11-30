@@ -228,6 +228,18 @@
     .tpl .thumb{height:150px}
     #step1 h2{font-size:22px}
   }
+
+  #dimDlg{position:fixed;inset:0;background:rgba(20,28,32,.5);z-index:90;display:grid;place-items:center;padding:12px}
+  #dimDlg[hidden]{display:none}
+  .dbox{background:#fff;border-radius:6px;width:min(680px,100%);max-height:92vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .dbox h3{margin:0 0 4px;font-size:20px;font-weight:600}
+  .dbox .sub{font-size:13px;color:var(--mut);margin-bottom:14px}
+  .dside{border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:10px;background:#fafbfb}
+  .dside b{display:block;margin-bottom:8px}
+  .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .dgrid label{font-size:12.5px;margin:0 0 3px}
+  .dbtns{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  #dimOk{border-radius:2px;padding:11px 22px;letter-spacing:.04em;font-weight:600}
 </style>
 </head>
 <body>
@@ -246,6 +258,7 @@
 </section>
 
 <div id="toast"></div>
+<div id="dimDlg" hidden><div class="dbox"><h3 id="dimTitle">Rozmery</h3><div id="dimBody"></div><div id="dimErr" class="warn" hidden></div><div class="dbtns"><button type="button" id="dimSkip">Použiť predvolené</button><span style="flex:1"></span><button type="button" id="dimCancel">Zrušiť</button><button type="button" class="primary" id="dimOk">POKRAČOVAŤ</button></div></div></div>
 <div class="app" id="app">
   <div class="panel">
    <div class="pbody">
@@ -1188,7 +1201,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.0';
+const APP_VERSION='3.1';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -2070,9 +2083,72 @@ $('fSave').onclick=async()=>{ $('cfgSave').click(); const v=$('cfgCode').value; 
 $('fMail').onclick=()=>{ goStep(4); const d=$('c5'); d.open=true; $('mkInq').click(); setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),50); };
 document.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{
   const t=b.dataset.tpl;
-  if(t!=='keep'){ const pb=document.querySelector('[data-preset="'+t+'"]'); if(pb) pb.click(); }
-  goStep(2);
+  if(t==='keep') goStep(2); else openDimDlg(t);
 });
+
+/* ================= Rozmery poľa a brán hneď po výbere pôdorysu ================= */
+const TPL_SIDES={
+  straight:{start:0,sides:[{len:8,gate:'',w:4}]},
+  L:{start:-90,sides:[{len:8,gate:'',w:4},{len:7,gate:'slide',w:4}]},
+  U:{start:-90,sides:[{len:7,gate:'',w:4},{len:6,gate:'slide',w:4},{len:7,gate:'',w:4}]}
+};
+let dimTpl=null;
+const GATE_OPT=[['','bez brány / bránky'],['wicket','Bránka'],['slide','Brána posuvná'],['swing','Brána dvojkrídlová']];
+function openDimDlg(t){
+  dimTpl=t; const T=TPL_SIDES[t];
+  $('dimTitle').textContent='Rozmery – '+(t==='straight'?'rovný plot':t==='L'?'pôdorys L':'pôdorys U');
+  $('dimBody').innerHTML='<div class="sub">Zadajte dĺžku každej strany (v osiach stĺpikov), dĺžku jedného poľa (max. 2,0 m; viac sa vyžaduje špeciálne dimenzovanie) a prípadne bránku alebo bránu. Všetko sa dá neskôr upraviť.</div>'+
+    T.sides.map((sd,i)=>`<div class="dside" data-i="${i}"><b>Strana ${i+1}</b><div class="dgrid">
+      <div><label>Dĺžka strany (m)</label><input type="number" step="0.1" min="1" data-k="len" value="${sd.len}"></div>
+      <div><label>Dĺžka poľa (m, max. 2,0)</label><input type="number" step="0.05" min="0.5" data-k="field" value="2"></div>
+      <div><label>Prvok v strane</label><select data-k="gate">${GATE_OPT.map(([v,n])=>`<option value="${v}" ${v===sd.gate?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div><label>Šírka brány (m)</label><input type="number" step="0.1" min="0.8" data-k="w" value="${sd.w}"></div>
+      <div><label>Poloha brány</label><select data-k="pos"><option value="end">na konci strany</option><option value="mid">v strede strany</option><option value="start">na začiatku strany</option></select></div>
+    </div></div>`).join('');
+  $('dimErr').hidden=true; $('dimDlg').hidden=false;
+  document.querySelectorAll('#dimBody [data-k="gate"]').forEach(g=>g.dispatchEvent(new Event('change',{bubbles:true})));
+}
+function dimBuild(){
+  const T=TPL_SIDES[dimTpl], segs=[], errs=[];
+  document.querySelectorAll('#dimBody .dside').forEach((el,i)=>{
+    const v=k=>el.querySelector('[data-k="'+k+'"]').value;
+    const len=parseFloat(v('len')), fld=parseFloat(v('field')), g=v('gate'); let w=parseFloat(v('w'));
+    if(!(len>=1)){ errs.push(`Strana ${i+1}: zadajte dĺžku aspoň 1 m.`); return; }
+    const fieldVal=(fld>=0.5&&fld<=30)?fld:2;
+    const mk=(type,l)=>{ const o={type,len:Math.round(l*100)/100}; if(type==='fence') o.field=fieldVal; if(type==='wicket') o.hinge='L'; if(type==='slide'){o.dir=1;o.motor=true;} if(type==='swing') o.motor=true; return o; };
+    let parts=[];
+    if(g){
+      const lim=SEG_TYPES[g];
+      if(!(w>=lim.min&&w<=lim.max)){ errs.push(`Strana ${i+1}: šírka prvku „${lim.name}“ musí byť ${String(lim.min).replace('.',',')} – ${String(lim.max).replace('.',',')} m.`); return; }
+      const rest=len-w;
+      if(rest<0.5 && rest>0.001){ errs.push(`Strana ${i+1}: po odpočítaní brány zostáva ${String(Math.round(rest*100)/100).replace('.',',')} m plotu – zadajte 0 alebo aspoň 0,5 m.`); return; }
+      if(rest<-0.001){ errs.push(`Strana ${i+1}: brána je dlhšia ako strana.`); return; }
+      const pos=v('pos'), f=rest>0.001;
+      if(pos==='start') parts=[mk(g,w)].concat(f?[mk('fence',rest)]:[]);
+      else if(pos==='mid'&&f){ const h=Math.round(rest/2*100)/100; parts=[mk('fence',h),mk(g,w),mk('fence',rest-h)]; if(rest/2<0.5) parts=[mk('fence',rest),mk(g,w)]; }
+      else parts=(f?[mk('fence',rest)]:[]).concat([mk(g,w)]);
+    } else parts=[mk('fence',len)];
+    if(i>0) parts[0].turn=1;
+    segs.push(...parts);
+  });
+  return {segs,errs};
+}
+$('dimBody').addEventListener('change',e=>{
+  const el=e.target; if(el.dataset.k!=='gate') return;
+  const sd=el.closest('.dside'), w=sd.querySelector('[data-k="w"]'), pos=sd.querySelector('[data-k="pos"]');
+  if(el.value){ w.value=SEG_TYPES[el.value].def; }
+  [w,pos].forEach(x=>x.parentElement.style.display=el.value?'':'none');
+});
+document.addEventListener('DOMContentLoaded',()=>{});
+$('dimOk').onclick=()=>{
+  const {segs,errs}=dimBuild();
+  if(errs.length){ $('dimErr').innerHTML=errs.join('<br>'); $('dimErr').hidden=false; return; }
+  state.start=TPL_SIDES[dimTpl].start; state.segs=segs; $('start').value=state.start;
+  $('dimDlg').hidden=true; structural(); fitCam(); goStep(2);
+};
+$('dimSkip').onclick=()=>{ $('dimDlg').hidden=true; const pb=document.querySelector('[data-preset="'+dimTpl+'"]'); if(pb) pb.click(); goStep(2); };
+$('dimCancel').onclick=()=>{ $('dimDlg').hidden=true; };
+
 /* výber možností dlaždicami (select zostáva skrytý a funguje ďalej) */
 const SEGB=['model','slatW','bladeW','gap20','lapSel','post','orient'];
 const segState={};
