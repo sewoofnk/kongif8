@@ -237,6 +237,7 @@
         <label class="fileBtn">Nahrať súbor (CSV / Excel)<input type="file" id="priceFile" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden></label>
         <button id="priceTpl">Zobraziť šablónu</button>
         <button id="priceDl">Stiahnuť šablónu (CSV)</button>
+        <button id="xlsDl" class="primary">Stiahnuť Excel šablónu (.xlsx)</button>
         <button id="recTpl">Zobraziť zostavy</button>
         <button id="skuClear">Vymazať katalóg</button>
         <button id="priceReset">Pôvodné ceny</button>
@@ -1353,6 +1354,30 @@ $('priceFile').onchange=async e=>{
     } else finishImport([importText(await f.text())]);
   }catch(_){ $('priceMsg').textContent='Súbor sa nepodarilo prečítať.'; }
   e.target.value='';
+};
+$('xlsDl').onclick=()=>{
+  if(!window.XLSX){ $('priceMsg').textContent='Excel knižnica sa nenačítala – použi „Zobraziť zostavy“.'; return; }
+  try{
+    const wb=XLSX.utils.book_new();
+    const nav=['Šablóna cenníka a zostáv pre konfigurátor plotov','',
+     'List „Cenník“: nahraď ukážku exportom z ERP – stĺpce Katalógové číslo, Názov, Cena bez DPH. Farbu a dĺžku stránka prečíta z čísla, napr. FG/PRO70x70-6000-R7016.',
+     'Farby: R7016 antracit, R9005 čierna, R8017 hnedá, R9006 sivá, N natural, W01/W02/W03 drevodekor.',
+     'Cena závisí od dĺžky kusu (napr. 6000 mm vs. 120 mm). Stránka hľadá dĺžku zo šablóny; ak v cenníku nie je, prepočíta pomerne a upozorní.',
+     'List „Zostavy“: Prvok = moje označenie, Katalógové číslo (šablóna) = tvoje číslo z ERP ({F} = farba, * = ľubovoľný text).',
+     'Pravidlo: hlavný = samotný produkt; na kus = Množstvo × počet kusov; na rez = × počet nastrihnutých kusov; na bm = × metre; pevné = raz.',
+     'Len pri doplnkoch ANO = započíta sa, len keď sú zapnuté „Doplnky“. Riadky „ODHAD“ oprav podľa ERP.',
+     'Ak set stĺpika už obsahuje krytku alebo lišty, daný riadok zmaž (inak sa počíta dvakrát).'].map(x=>[x]);
+    const ws0=XLSX.utils.aoa_to_sheet(nav); ws0['!cols']=[{wch:140}]; XLSX.utils.book_append_sheet(wb,ws0,'Návod');
+    const cen=[['Katalógové číslo','Názov','Cena bez DPH'],
+      ['FG/P50x60-6000-R7016','Stĺpik 50x60 set, 6 m, antracit (UKÁŽKA)',57],['FG/PRO70x70-6000-R7016','Stĺpik PRO 70x70, 6 m, antracit (UKÁŽKA)',90],
+      ['FG/S20x120x1,2-2000-R7016','Lamela 20x120, 2 m, antracit (UKÁŽKA)',15],['FG/S20x120x1,2-6000-R7016','Lamela 20x120, 6 m, antracit (UKÁŽKA)',45]];
+    const ws1=XLSX.utils.aoa_to_sheet(cen); ws1['!cols']=[{wch:34},{wch:60},{wch:16}]; XLSX.utils.book_append_sheet(wb,ws1,'Cenník');
+    const pm={hlavny:'hlavný',na_kus:'na kus',na_rez:'na rez',na_bm:'na bm',pevne:'pevné'};
+    const zos=[['Prvok','Katalógové číslo (šablóna)','Množstvo','Pravidlo','Len pri doplnkoch','Popis']].concat(DEFAULT_RECIPES.map(r=>[r.t,r.sku,r.q,pm[r.rule]||r.rule,r.extra,r.nm]));
+    const ws2=XLSX.utils.aoa_to_sheet(zos); ws2['!cols']=[{wch:18},{wch:34},{wch:11},{wch:12},{wch:16},{wch:80}]; XLSX.utils.book_append_sheet(wb,ws2,'Zostavy');
+    XLSX.writeFile(wb,'cennik-zostavy-sablona.xlsx');
+    $('priceMsg').textContent='Šablóna sa sťahuje. Ak sa nestiahla (náhľad sťahovanie blokuje), funguje po nahratí stránky na vlastný hosting.';
+  }catch(_){ $('priceMsg').textContent='Sťahovanie nie je v tomto okne povolené – funguje na vlastnom hostingu; medzitým použi „Zobraziť zostavy“.'; }
 };
 $('recTpl').onclick=()=>{ $('priceText').value=recipesText(); $('priceMsg').textContent='Zostavy sú v poli. Uprav ich v Exceli (list „Zostavy“) a nahraj naspäť.'; };
 $('skuClear').onclick=()=>{ SKUCAT={}; RECIPES=null; saveSku(); updateSkuInfo(); refresh(); $('priceMsg').textContent='Katalóg a zostavy vymazané, používajú sa vstavané ceny.'; };
