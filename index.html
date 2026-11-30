@@ -778,11 +778,16 @@ function fieldXs(s){
 }
 function layout(){
   const arr=[]; let phi=state.start*DEG, x=0, z=0, e=0, cum=0;
+  /* posuvná brána potrebuje voľný priestor na otvorenie (otvor − múr); susedný prvok sa zobrazí až za ním */
+  const slideGap=s=>s.type==='slide'?Math.max(0,Math.round((gOpen(s)-(s.wall||0))*100)/100):0;
   state.segs.forEach((s,i)=>{
     if(i>0) phi += (s.turn||0)*90*DEG;
     const rise = s.type==='fence' ? (s.rise||0) : 0;
-    arr.push({s,i,px:x,pz:z,phi,e0:e,e1:e+rise,len:s.len,H:segH(s),t0:cum}); cum+=s.len;
+    const gb=(s.type==='slide'&&s.dir<0&&i>0)?slideGap(s):0, ga=(s.type==='slide'&&s.dir>=0&&i<state.segs.length-1)?slideGap(s):0;
+    if(gb){ x += zr(Math.cos(phi))*gb; z += -zr(Math.sin(phi))*gb; cum+=gb; }
+    arr.push({s,i,px:x,pz:z,phi,e0:e,e1:e+rise,len:s.len,H:segH(s),t0:cum,gapBefore:gb,gapAfter:ga}); cum+=s.len;
     x += zr(Math.cos(phi))*s.len; z += -zr(Math.sin(phi))*s.len; e += rise;
+    if(ga){ x += zr(Math.cos(phi))*ga; z += -zr(Math.sin(phi))*ga; cum+=ga; }
   });
   if(!arr.length) return {arr,minX:-2,maxX:2,minZ:-2,maxZ:0,maxE:0};
   const xs=arr.map(a=>a.px).concat(x), zs=arr.map(a=>a.pz).concat(z);
@@ -839,6 +844,8 @@ function build(){
       const need = k>0 ? !wallB(sp,k) : (i===0 ? !wallB(sp,0) : !((isWall(sp.s)&&isWall(L.arr[i-1].s))||(sp.s.wb&&sp.s.wb[0])));
       put(need,{x:sp.px+c*x, z:sp.pz-s*x, phi:sp.phi, t:sp.t0+x, g:sp.g[k], top, seg:sp.i, k});
     }
+    if(sp.gapAfter>0) put(true,{x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n], seg:sp.i, k:sp.n});
+    if(sp.gapBefore>0) put(true,{x:sp.px-c*sp.gapBefore, z:sp.pz+s*sp.gapBefore, phi:sp.phi, t:sp.t0-sp.gapBefore, g:sp.g[0], top:sp.tops[0], seg:sp.i, k:0});
     if(i===L.arr.length-1) put(!wallB(sp,sp.n),{x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n], seg:sp.i, k:sp.n});
   });
   stats.postMeta=posts.map(p=>({seg:p.seg,k:p.k}));
@@ -934,7 +941,7 @@ function build(){
       const hx = s.hinge==='R' ? -w+0.07 : w-0.07;
       box(leaf, hx-0.02,h*0.48,0.02, 0.04,0.14,0.03, mkMat('#c9ccd0'));
       sg.add(pivot);
-      if(freeL) decoWall(x0-0.02-0.5,0.5); if(freeR) decoWall(x1+0.02,0.5);
+      if(freeR) decoWall(x1+0.02,0.5);
       const sign = s.hinge==='R' ? -1 : 1;
       animators.push(o=>{ pivot.rotation.y = sign*o*Math.PI*0.45; });
       stats.wicket.push(s);
@@ -947,7 +954,7 @@ function build(){
       const rf=makeLeaf(half,h,frameMat,fillMat,gateN(H)); rf.position.x=-half; Rg.add(rf);
       stats.gateFill.set(s,{leaves:2,lens:curPieces.slice(),n:gateN(H)}); curPieces=null;
       sg.add(Lg); sg.add(Rg);
-      if(freeL) decoWall(x0-0.02-0.5,0.5); if(freeR) decoWall(x1+0.02,0.5);
+      if(freeR) decoWall(x1+0.02,0.5);
       if(s.motor){
         const gm=mkMat('#b9bdc2',{metalness:.4,roughness:.5}), zi=-0.13;
         [[1,Lg,x0+0.01],[-1,Rg,x1-0.01]].forEach(([d,grp,hx])=>{
@@ -984,10 +991,12 @@ function build(){
       [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
       box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
       let mx=0;
-      if(W===0){ const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; decoWall(wx2,cw); if(dir>0?freeL:freeR) decoWall(dir>0?x0-0.02-0.5:x1+0.02,0.5); }
+      const farFree=dir>0?freeR:freeL;
+      if(W===0&&farFree){ const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; decoWall(wx2,cw); }
       if(s.motor){
         if(W>0) mx=dir>0?len-W/2-0.15:W/2-0.15;
-        else { const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; mx=wx2+cw/2-0.15; } box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
+        else if(farFree){ const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; mx=wx2+cw/2-0.15; }
+        else mx=sx0+0.01+(dir>0?w+0.25:-0.55); box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
       sg.add(g);
       animators.push(o=>{ g.position.x = sx0+0.01 + dir*o*(w+0.02); });
       stats.slide.push(s);
@@ -1436,7 +1445,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.9';
+const APP_VERSION='5.0';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
@@ -2343,7 +2352,7 @@ function planSVG(){
 }
 function elevSVG(){
   const L=lastLayout, pa=stats.pa;
-  const total=L.arr.reduce((a,b)=>a+b.len,0), Hmax=Math.max(...L.arr.map(a=>a.H)), Emax=L.maxE;
+  const lastA=L.arr[L.arr.length-1], total=lastA.t0+lastA.len+(lastA.gapAfter||0), Hmax=Math.max(...L.arr.map(a=>a.H)), Emax=L.maxE;
   const vx=-1.2, vw=total+2.4, vy=-(Emax+Hmax+1.1), vh=Emax+Hmax+1.1+1.5;
   const fs=Math.max(0.14,Math.max(vw,vh*2)/80);
   let g='';
