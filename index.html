@@ -501,7 +501,7 @@
 
   <div class="view">
     <div id="stage">
-      <div class="hint">ťahaj = otáčanie · koliesko / štipnutie = zoom</div>
+      <div class="hint">ťahaj = otáčanie · pravé tlačidlo = posun do strán · koliesko / štipnutie = zoom</div>
       <div class="hud">
         <div class="panRow"><button id="panL" aria-label="Posunúť doľava">◀</button><button id="panR" aria-label="Posunúť doprava">▶</button></div>
         <button class="primary" id="toggleOpen">Otvoriť brány</button>
@@ -674,7 +674,7 @@ function tree(x,z,s){
   f.position.set(x,3.2*s,z); f.castShadow=true; homeGroup.add(f);
 }
 function bush(x,z,r){ const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),envMat('#4b8742')); m.position.set(x,r*0.8,z); m.scale.y=0.8; m.castShadow=true; homeGroup.add(m); }
-tree(-9,-6,1.1); tree(9.5,-10,1.3); tree(-10,-13,0.9); tree(7.5,-3.5,0.8);
+/* stromy odstránené */
 
 let animators = [];
 let openAmt = 0;
@@ -1048,14 +1048,15 @@ const ptrs = new Map(); let pinch0=0;
 stage.addEventListener('pointerdown',e=>{
   if(e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu,#dimEdit,#dimSvg text.cl')) return;
   stage.setPointerCapture(e.pointerId);
-  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,btn:e.button});
   if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); }
 });
 stage.addEventListener('pointermove',e=>{
   const p=ptrs.get(e.pointerId); if(!p) return;
   const dx=e.clientX-p.x, dy=e.clientY-p.y;
   p.x=e.clientX; p.y=e.clientY;
-  if(ptrs.size===1){ cam.theta-=dx*0.006; cam.phi-=dy*0.006; }
+  if(ptrs.size===1&&p.btn===2){ const st=-dx*cam.r*0.0016, rx=Math.cos(cam.theta), rz=-Math.sin(cam.theta); panV.x+=rx*st; panV.z+=rz*st; cam.target.x+=rx*st; cam.target.z+=rz*st; }   // pravé tlačidlo = posun do strán
+  else if(ptrs.size===1){ cam.theta-=dx*0.006; cam.phi-=dy*0.006; }
   else if(ptrs.size===2){
     const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(pinch0>0) cam.r*=pinch0/d; pinch0=d;
@@ -1066,12 +1067,13 @@ function initPickDrag(el){ let d=null;
   window.addEventListener('pointermove',e=>{ if(!d) return; const x=Math.min(Math.max(e.clientX-d.sx-d.dx,0),d.w-60), y=Math.min(Math.max(e.clientY-d.sy-d.dy,0),d.h-40); pickPos={x,y}; el.style.left=x+'px'; el.style.top=y+'px'; el.style.right='auto'; });
   window.addEventListener('pointerup',()=>{ d=null; }); }
 let down0=null;
-stage.addEventListener('pointerdown',e=>{ down0=e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu,#dimEdit,#dimSvg text.cl')?null:{x:e.clientX,y:e.clientY,t:Date.now()}; },true);
+stage.addEventListener('pointerdown',e=>{ down0=(e.button!==0&&e.pointerType==='mouse')||e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu,#dimEdit,#dimSvg text.cl')?null:{x:e.clientX,y:e.clientY,t:Date.now()}; },true);
 stage.addEventListener('pointerup',e=>{
   if(down0 && Math.hypot(e.clientX-down0.x,e.clientY-down0.y)<6 && Date.now()-down0.t<600) pickAt(e.clientX,e.clientY);
   down0=null;
 });
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>stage.addEventListener(ev,e=>{ptrs.delete(e.pointerId);pinch0=0;}));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
 stage.addEventListener('wheel',e=>{e.preventDefault();cam.r*=Math.exp(e.deltaY*0.001);},{passive:false});
 
 /* ===== výber prvku kliknutím: stĺpik / výplň ===== */
@@ -1462,7 +1464,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.5';
+const APP_VERSION='5.6';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
