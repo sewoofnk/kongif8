@@ -211,6 +211,8 @@
   .sw button{flex-direction:column;border-radius:3px;border:1px solid #d3d7d9;background:transparent;padding:0;gap:6px;width:calc(33.3% - 8px);font-size:13px;color:var(--mut)}
   .sw button i{width:100%;height:56px;border-radius:2px;border:none}
   .sw button.on{background:transparent;border-color:#3b4a46;color:var(--ink)}
+  #order tr.sub td{font-size:12.5px;color:var(--mut);padding-left:14px;background:#f7f9f9}
+  #order tr.sub td.n{padding-left:4px}
   .tabs{background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:0}
   .tabs button{border-radius:0}
   .tabs button.on{box-shadow:none;border-bottom:2px solid var(--acc);font-weight:600;background:transparent}
@@ -787,6 +789,10 @@ function build(){
   // stĺpiky (vo svetových súradniciach)
   const posts=[], pillars=[];
   const isWall=s=>s&&s.type==='fence'&&s.mount==='wall';
+  /* hranica poľa k je „múr“: celý prvok do tvárnic, alebo stĺpik nahradený adaptérom + betónovým múrom (len vnútorné a krajné hranice trasy) */
+  const nSeg=L.arr.length;
+  const wallB=(sp,k)=>{ const s=sp.s; if(isWall(s)) return true; if(s.type!=='fence'||!s.wb||!s.wb[k]) return false;
+    return (k>0&&k<sp.n)||(k===0&&sp.i===0)||(k===sp.n&&sp.i===nSeg-1); };
   L.arr.forEach((sp,i)=>{
     const c=zr(Math.cos(sp.phi)), s=zr(Math.sin(sp.phi));
     const put=(post,o)=>{ if(post) posts.push(Object.assign({col:state.postColor==='same'?colOf(sp.s):state.postColor},o)); else pillars.push(o); };
@@ -794,10 +800,10 @@ function build(){
       const x=sp.xs[k];
       let top=sp.tops[k];
       if(k===0 && i>0){ const pv=L.arr[i-1]; top=Math.max(top,pv.tops[pv.n]); }
-      const need = k>0 ? !isWall(sp.s) : (i===0 ? !isWall(sp.s) : (!isWall(sp.s)||!isWall(L.arr[i-1].s)));
+      const need = k>0 ? !wallB(sp,k) : (i===0 ? !wallB(sp,0) : (!isWall(sp.s)||!isWall(L.arr[i-1].s)));
       put(need,{x:sp.px+c*x, z:sp.pz-s*x, phi:sp.phi, t:sp.t0+x, g:sp.g[k], top, seg:sp.i, k});
     }
-    if(i===L.arr.length-1) put(!isWall(sp.s),{x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n]});
+    if(i===L.arr.length-1) put(!wallB(sp,sp.n),{x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n], seg:sp.i, k:sp.n});
   });
   stats.postMeta=posts.map(p=>({seg:p.seg,k:p.k}));
   const dims = sz=>sz.split('x').map(v=>+v/1000);
@@ -814,7 +820,7 @@ function build(){
   const pa = Math.max(0.06,...posts.map(p=>dims(p.size)[0]));
   const pb = Math.max(0.06,...posts.map(p=>dims(p.size)[1]));
   stats.pa=pa; stats.pb=pb; stats.postsGeo=posts.map(p=>({x:p.x,z:p.z,phi:p.phi,size:p.size,t:p.t,g:p.g,top:p.top})).concat(pillars.map(p=>({x:p.x,z:p.z,phi:p.phi,size:'250x250',t:p.t,g:p.g,top:p.top,wall:true})));
-  pillars.forEach(p=>{ const m=new THREE.Mesh(unit,mkMat('#9d9a93',{metalness:0,roughness:.95})); m.scale.set(0.25,p.top-p.g,0.25); m.position.set(p.x,p.g+(p.top-p.g)/2,p.z); m.rotation.y=p.phi; m.castShadow=true; m.receiveShadow=true; world.add(m); });
+  pillars.forEach(p=>{ const m=new THREE.Mesh(unit,mkMat('#9d9a93',{metalness:0,roughness:.95})); m.scale.set(0.25,p.top-p.g,0.25); m.position.set(p.x,p.g+(p.top-p.g)/2,p.z); m.rotation.y=p.phi; m.castShadow=true; m.receiveShadow=true; m.userData.pillar={seg:p.seg,k:p.k}; world.add(m); });
   posts.forEach(p=>{
     const [qa,qb]=dims(p.size);
     const postMat=matsFor(p.col).post;
@@ -845,7 +851,7 @@ function build(){
 
     if(s.type==='fence'){
       for(let k=0;k<sp.n;k++){
-        const hp=isWall(s)?0.125:pa/2, sa=sp.xs[k]+hp, sb=sp.xs[k+1]-hp, w=sb-sa;
+        const wl=wallB(sp,k), wr=wallB(sp,k+1), sa=sp.xs[k]+(wl?0.125:pa/2), sb=sp.xs[k+1]-(wr?0.125:pa/2), w=sb-sa;
         const B=sp.b[k], yb=B+clear, top=B+H;
         const cx={seg:sp.i,k,cid,matsFor,bc};
         if(state.orient==='v'){
@@ -865,14 +871,15 @@ function build(){
         /* Model 20, vodorovné lamely: na stĺpikoch (sada „so stĺpikmi“) idú lamely priamo do drážky stĺpika – bez adaptéra;
            do tvárnic (sada „s adaptérom“) sa lamely skrutkujú na adaptéry. */
         const hz20=state.model==='20'&&state.orient==='h', nSl=cx.cnt||0, gp=state.gap20, Bc=bc(cid);
-        if(hz20 && !isWall(s)){
-          Bc.pcov=(Bc.pcov||[]).concat([Math.round(H*20)/20,Math.round(H*20)/20]);
-          Bc.spP=(Bc.spP||0)+(gp>0?2*(nSl+1):0);
+        const nWall=(wl?1:0)+(wr?1:0), nPost=2-nWall;
+        if(hz20){
+          if(nPost){ Bc.pcov=(Bc.pcov||[]).concat(Array(nPost).fill(Math.round(H*20)/20)); Bc.spP=(Bc.spP||0)+(gp>0?nPost*(nSl+1):0); }
+          if(nWall){ stats.adapterM=(stats.adapterM||0)+nWall*(H-clear); for(let q=0;q<nWall;q++) Bc.adapter.push(H-clear); curPieces=null;
+            Bc.slAd=(Bc.slAd||0)+nSl*nWall/2; Bc.spA=(Bc.spA||0)+(gp>0?nWall*(nSl+2):0); }
         } else {
           stats.adapterM = (stats.adapterM||0) + 2*(H-clear); Bc.adapter.push(H-clear,H-clear); curPieces=null;
-          if(hz20){ Bc.slAd=(Bc.slAd||0)+nSl; Bc.spA=(Bc.spA||0)+(gp>0?2*(nSl+2):0); }
         }
-        if(isWall(s)) stats.wallAnch=(stats.wallAnch||0)+2*Math.max(2,Math.ceil((H-clear)/0.5)+1);
+        if(nWall) stats.wallAnch=(stats.wallAnch||0)+nWall*Math.max(2,Math.ceil((H-clear)/0.5)+1);
         stats.sections++;
       }
       stats.fenceM += len;
@@ -993,6 +1000,7 @@ function pickAt(cx,cy){
     while(o){
       if(o.userData && o.userData.slat){ sel={kind:'slat',...o.userData.slat}; showPick(); drawSel(); return; }
       if(o.userData && o.userData.post!==undefined){ sel={kind:'post',i:o.userData.post}; showPick(); drawSel(); return; }
+      if(o.userData && o.userData.pillar){ sel={kind:'pillar',seg:o.userData.pillar.seg,k:o.userData.pillar.k}; showPick(); drawSel(); return; }
       if(o.userData && o.userData.seg!==undefined && o.userData.seg>=0){
         if(o.parent===world){ sel={kind:'seg',i:o.userData.seg}; showPick(); drawSel(); return; }
       }
@@ -1006,6 +1014,7 @@ function drawSel(){
   if(!sel) return;
   let obj=null;
   if(sel.kind==='post') world.children.forEach(o=>{ if(o.userData.post===sel.i && !obj) obj=o; });
+  else if(sel.kind==='pillar') world.children.forEach(o=>{ const q=o.userData.pillar; if(q&&q.seg===sel.seg&&q.k===sel.k&&!obj) obj=o; });
   else if(sel.kind==='slat') world.traverse(o=>{ if(o.userData&&o.userData.slat&&o.userData.slat.key===sel.key) obj=o; });
   else world.children.forEach(o=>{ if(o.userData.seg===sel.i) obj=o; });
   if(!obj){ sel=null; showPick(); return; }
@@ -1029,6 +1038,14 @@ function postMoveInfo(pi){
   const xs=fieldXs(sg), k=m.k; if(!(k>0&&k<xs.length-1)) return null;
   const lo=Math.max(xs[k-1]+0.3,xs[k+1]-FIELD_DEF), hi=Math.min(xs[k-1]+FIELD_DEF,xs[k+1]-0.3);
   return {seg:m.seg,k,x:xs[k],left:xs[k]-xs[k-1],right:xs[k+1]-xs[k],lo,hi};
+}
+function postMountHtml(pi){
+  const m=stats.postMeta&&stats.postMeta[pi]; if(!m) return '';
+  const sg=state.segs[m.seg]; if(!sg||sg.type!=='fence') return '';
+  const n=fieldXs(sg).length-1, last=state.segs.length-1, k=m.k;
+  const ok=(k>0&&k<n)||(k===0&&m.seg===0)||(k===n&&m.seg===last);
+  if(!ok) return '';
+  return `<button id="pkToWall">Zmeniť na adaptér + betónový múr</button>`;
 }
 function postMoveHtml(pi){
   const I=postMoveInfo(pi), f=v=>String(Math.round(v*100)/100).replace('.',',');
@@ -1062,7 +1079,13 @@ function showPick(){
       <label>Farba stĺpika</label><select id="pkCol">${colOpts(ov.col,'podľa nastavenia')}</select>
       <label>Veľkosť</label><select id="pkSize"><option value="">automaticky</option>${sizes}</select>
       ${postMoveHtml(sel.i)}
+      ${postMountHtml(sel.i)}
       <button id="pkAll">Použiť farbu pre všetky stĺpiky</button>`;
+  } else if(sel.kind==='pillar'){
+    const sg=state.segs[sel.seg];
+    el.innerHTML=`<b>Betónový múr</b> <button data-x="1" title="Zavrieť">✕</button>
+      <div class="note" style="margin:6px 0">Pilier z tvárnic šírky 250 mm; polia sa k nemu upevňujú adaptérom.</div>`+
+      (sg&&sg.mount==='wall'?'<div class="note">Celý prvok je uchytený do tvárnic – zmeňte „Uchytenie polí“ v prvku.</div>':'<button id="pkToPost" class="primary">Vrátiť stĺpik</button>');
   } else if(sel.kind==='slat'){
     const cur=(state.slatOv&&state.slatOv[sel.key])||'';
     el.innerHTML=`<b>${state.model==='40'?'Žalúzia':'Lamela'} ${sel.i+1} z ${sel.n}</b> <small>(prvok ${sel.seg+1}, pole ${sel.k+1})</small> <button data-x="1" title="Zavrieť">✕</button>
@@ -1110,7 +1133,7 @@ function showPick(){
     if(s.type==='slide'&&(f==='len'||f==='open'||f==='wall')){ if(!setSlide(s,f,v)) return; }
     else if(f==='len'){ v=parseFloat(v); if(!(v>0)) return; s.len=Math.round(Math.min(Math.max(v,T.min),T.max)*100)/100; }
     else if(f==='h'){ v=parseFloat(v); if(!(v>0)) return; s.h=Math.min(Math.max(v,0.5),3); s.hSame=Math.abs(s.h-state.height)<1e-9; if(s.hSame) delete s.h; }
-    else if(f==='field'){ v=parseFloat(v); if(!(v>0)) return; s.field=Math.round(Math.min(Math.max(v,0.3),4)*100)/100; s.fl=null; }
+    else if(f==='field'){ v=parseFloat(v); if(!(v>0)) return; s.field=Math.round(Math.min(Math.max(v,0.3),4)*100)/100; s.fl=null; delete s.wb; }
     else if(f==='rise'){ v=parseFloat(v); if(isNaN(v)) return; s.rise=Math.min(Math.max(v,-150),150)/100; }
     else if(f==='color'){ if(v) s.color=v; else delete s.color; }
     else if(f==='mount'){ if(v==='wall') s.mount='wall'; else delete s.mount; state.postOv={}; }
@@ -1131,6 +1154,11 @@ function showPick(){
     const sg=e.target.closest('[data-seg]'); if(!sg) return;
     if(sg.dataset.seg==='del'){ state.segs.splice(sel.i,1); sel=null; structural(); fitCam(); }
     else if(sg.dataset.seg==='insert'){ openAddMenu(sel.i,false); }
+  });
+  el.addEventListener('click',e=>{
+    if(!sel) return;
+    if(e.target.id==='pkToWall'&&sel.kind==='post'){ const m=stats.postMeta[sel.i]; const sg=state.segs[m.seg]; if(!sg) return; (sg.wb=sg.wb||{})[m.k]=true; state.postOv={}; sel={kind:'pillar',seg:m.seg,k:m.k}; renderSegs(); refresh(); showPick(); drawSel(); }
+    else if(e.target.id==='pkToPost'&&sel.kind==='pillar'){ const sg=state.segs[sel.seg]; if(!sg||!sg.wb) return; delete sg.wb[sel.k]; if(!Object.keys(sg.wb).length) delete sg.wb; state.postOv={}; sel=null; renderSegs(); refresh(); showPick(); drawSel(); }
   });
   el.addEventListener('click',e=>{ const b=e.target.closest('[data-pm]'); if(!b||!sel||sel.kind!=='post') return; const I=postMoveInfo(sel.i); if(I) movePost(sel.i,I.x+parseFloat(b.dataset.pm)); });
   el.addEventListener('change',e=>{ if(e.target.id==='pkMove'&&sel&&sel.kind==='post'){ const v=parseFloat(e.target.value); if(v>=0) movePost(sel.i,v); } });
@@ -1302,7 +1330,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.6';
+const APP_VERSION='3.8';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1471,7 +1499,7 @@ function computeBOM(){
     let price=g.price, sku=f?f.item.sku:(anth?g.sku:null), est=false, ms=false;
     if(f) price=f.item.p; else { if(SKU){ miss.push(tpl.replace('{F}',(COLCODE[cid]||[''])[0])); ms=true; } if(!anth){ est=true; gateWarn.push(`Prvok ${n}: set ${g.sku} je v antracite; cena pre farbu ${col.name} je len orientačná – overte katalógové číslo.`); } }
     if(g.estPass) gateWarn.push(`Prvok ${n}: prechod setu ${g.sku} je odhad – overte u predajcu.`);
-    push(`${g.name}, ${col.name}`,1,'set',price,sku||g.sku,est,{sku:sku,miss:ms,gate:g.sku});
+    push(`${g.name}, ${col.name}`,1,'set',price,sku||g.sku,est,{sku:sku,miss:ms,gate:g.sku,parts:g.parts||[],fillN:((stats.gateFill.get(s)||{lens:[]}).lens||[]).length});
     gateUsed.set(g.sku,g);
     const fi=stats.gateFill.get(s);
     if(fi){
@@ -1548,7 +1576,16 @@ function renderBOM(){
   const nc=Object.keys(customPrices).length;
   $('priceNote').textContent = nc ? `Používa sa vlastný cenník (${nc} upravených položiek).` : '';
   const cuts=cutPlan();
-  const orderRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}${l.sku?`<br><button class="sku" data-copy="${l.sku}" title="Kopírovať katalógové číslo">${l.sku}</button>`:''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
+  const subRows=l=>{
+    if(!l.parts||!l.parts.length) return '';
+    const sl=l.parts.filter(p=>/^FG\/S20x/.test(p[1]||''));
+    return l.parts.map(p=>{
+      let n=p[0], tag='';
+      if(sl.length===1&&sl[0]===p&&l.fillN>0&&l.fillN!==p[0]){ n=l.fillN; tag=` <small>(prepočítané na zadaný rozmer, set má ${p[0]} ks)</small>`; }
+      return `<tr class="sub"><td>↳ ${p[2]||''}${tag}${p[1]?`<br><button class="sku" data-copy="${p[1]}" title="Kopírovať katalógové číslo">${p[1]}</button>`:''}</td><td class="n">${n} ks</td></tr>`;
+    }).join('');
+  };
+  const orderRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}${l.sku?`<br><button class="sku" data-copy="${l.sku}" title="Kopírovať katalógové číslo">${l.sku}</button>`:''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`+subRows(l)).join('');
   const hasEst=lines.some(l=>l.est);
   const missing=window.__missing||[], lenwarn=window.__lenwarn||[], gwarn=window.__gatewarn||[], gused=window.__gateused||[], gfill=window.__gatefill||[];
   $('order').innerHTML = lines.length ? `
@@ -1563,7 +1600,7 @@ function renderBOM(){
     ${hasEst?'<div class="note">* Množstvo alebo cena je odhad – overte u predajcu (najmä, či nie je súčasťou setu brány).</div>':''}
     <div class="note">Brány a bránky sú hotové sety z katalógu (zámok, kľučky, závesy a dorazy sú v sete; stĺpiky brány sú samostatne). Stĺpiky sú predĺžené o 0,5 m do základu.</div>`
     : '<div class="note">Pridajte aspoň jeden prvok.</div>';
-  window.__bomText = 'SÚPIS MATERIÁLU\n' + lines.map(l=>`${l.sku?'['+l.sku+'] ':''}${l.name}${l.est?' *':''} – ${l.qty} ${l.unit}`).join('\n')
+  window.__bomText = 'SÚPIS MATERIÁLU\n' + lines.map(l=>`${l.sku?'['+l.sku+'] ':''}${l.name}${l.est?' *':''} – ${l.qty} ${l.unit}`+(l.parts&&l.parts.length?'\n'+l.parts.map(p=>`   ↳ ${p[1]?'['+p[1]+'] ':''}${p[2]||''} – ${p[0]} ks`).join('\n'):'')).join('\n')
     + (cuts.length?'\n\nREZNÝ PLÁN\n'+cuts.join('\n'):'')
     + (hasEst?'\n\n* množstvo alebo cena je odhad – overiť':'')
     + `\n\nOrientačne bez DPH: ${fmt(sum)} €, s DPH: ${fmt(sum+vat)} €`;
@@ -1590,6 +1627,7 @@ function renderWarns(){
   });
   state.segs.forEach((s,i)=>{ if(s.type!=='fence') return; const xs=fieldXs(s); const bad=[]; for(let k=0;k<xs.length-1;k++){ const d=xs[k+1]-xs[k]; if(d>FIELD_DEF+1e-6) bad.push(`pole ${k+1} = ${fmt(d)} m`); }
     if(bad.length) w.push(`Prvok ${i+1}: ${bad.join(', ')} – odporúčaná max. dĺžka poľa je 2,0 m (2000 mm). Dlhšie pole sa viac prehýba a stĺpiky/adaptéry treba overiť u predajcu.`); });
+  state.segs.forEach((s,i)=>{ if(s.type==='fence'&&s.wb&&Object.keys(s.wb).length&&s.mount!=='wall') w.push(`Prvok ${i+1}: ${Object.keys(s.wb).length} stĺpik(y) nahradené adaptérom a betónovým múrom (pilier 250 mm) – kotvy sú odhad.`); });
   state.segs.forEach((s,i)=>{ if(s.type==='fence'&&s.mount==='wall') w.push(`Prvok ${i+1}: uchytenie do tvárnic – počítajú sa len adaptéry (bez stĺpikov). Predpokladá sa pilier z tvárnic šírky 250 mm; kotvy/hmoždinky pre adaptéry sú odhad.`); });
   if(stats && stats.upgraded>0) w.push(`Stĺpik 50×60 je dovolený len do výšky 1,0 m. ${stats.upgraded} stĺpikov vyšších ako 1,0 m má automaticky rozmer 70×70 (pozri súpis).`);
   const Hmax=Math.max(...state.segs.map(segH),0);
@@ -1697,7 +1735,7 @@ $('segs').addEventListener('input',e=>{
   else if(f==='motor'){ s.motor=el.checked; refresh(); }
   else if(f==='h'){ const v=parseFloat(el.value); if(!(v>0)) return; s.h=Math.min(Math.max(v,0.5),3); refresh(); }
   else if(f==='rise'){ const v=parseFloat(el.value); if(isNaN(v)) return; s.rise=Math.min(Math.max(v,-150),150)/100; refresh(); }
-  else if(f==='field'){ const v=parseFloat(el.value); if(!(v>0)) return; s.field=Math.min(Math.max(v,0.3),4); s.fl=null; refresh(); }
+  else if(f==='field'){ const v=parseFloat(el.value); if(!(v>0)) return; s.field=Math.min(Math.max(v,0.3),4); s.fl=null; delete s.wb; refresh(); }
 });
 $('segs').addEventListener('change',e=>{
   const el=e.target, i=+el.dataset.i, f=el.dataset.f; if(isNaN(i)||!f) return;
@@ -1840,6 +1878,7 @@ function applyCfg(o){
       if(COLORS.some(c=>c.id===s.color)) r.color=s.color;
       if(s.type==='fence' && s.rise) r.rise=num(s.rise,-1.5,1.5,0);
       if(s.type==='fence' && s.mount==='wall') r.mount='wall';
+      if(s.type==='fence' && s.wb && typeof s.wb==='object'){ const wb={}; Object.keys(s.wb).forEach(k=>{ if(/^\d{1,2}$/.test(k)&&s.wb[k]) wb[k]=true; }); if(Object.keys(wb).length) r.wb=wb; }
       if(s.type==='fence' && s.field>0) r.field=num(s.field,0.3,4,2);
       if(s.type==='fence' && Array.isArray(s.fl) && s.fl.length<=40 && s.fl.every(v=>v>=0.3&&v<=4)) r.fl=s.fl.map(Number);
       if(s.type==='wicket') r.hinge=s.hinge==='R'?'R':'L';
