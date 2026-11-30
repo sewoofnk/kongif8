@@ -136,7 +136,9 @@
   .warn{border-radius:10px}
   @media(max-width:860px){ #pick{width:200px} .card h2{font-size:15px} }
   @media print{
-    header,.view,.panel>.card:not(#reportCard),.noprint{display:none!important}
+    header,#step1,.pfoot,.view,.panel .card:not(#reportCard),.noprint{display:none!important}
+    .panel .card#reportCard{display:block!important}
+    .panel{position:static!important;height:auto!important}.pbody{overflow:visible!important}
     .app{display:block;padding:0;max-width:none}
     .panel{display:block}
     html,body{background:#fff}
@@ -160,20 +162,96 @@
     header span{display:none}
   }
   @media(max-width:400px){ .seg .opts,.row{grid-template-columns:1fr} }
+
+  /* ===== vzhľad v3: sprievodca v 4 krokoch ===== */
+  :root{ --acc:#1b5e4b; --acc2:#e8f0ed; --bg:#e9ebec; --line:#d9dddf; }
+  html,body{background:radial-gradient(ellipse at 30% 20%,#f3f4f4,#e3e5e6 70%) fixed}
+  header.top{background:transparent;color:var(--ink);padding:14px 22px;display:flex;align-items:center;gap:30px}
+  header.top h1{font-size:15px;font-weight:600;color:var(--mut);white-space:nowrap}
+  #steps{display:flex;align-items:center;flex:1;max-width:760px;gap:0}
+  #steps .st{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink);background:none;border:none;padding:0;min-height:0;white-space:nowrap}
+  #steps .st b{width:24px;height:24px;border-radius:50%;background:#7b8a86;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+  #steps .st.done b,#steps .st.cur b{background:var(--acc)}
+  #steps .st.cur{font-weight:600}
+  #steps .ln{flex:1;height:1px;background:#bfc5c8;margin:0 12px;min-width:16px}
+  #step1{display:none;padding:30px 5vw 60px}
+  #step1 h2{text-align:center;font-weight:400;font-size:28px;margin:10px 0 36px;color:#333}
+  .tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px;max-width:1300px;margin:0 auto}
+  .tpl .thumb{background:radial-gradient(ellipse at 50% 60%,#f1f2f2,#c4c7c7);height:200px;display:grid;place-items:center;overflow:hidden}
+  .tpl .thumb svg{width:80%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.25))}
+  .tpl .tn{margin:12px 0 14px;font-size:15px}
+  .tpl button{width:100%;border-radius:2px;letter-spacing:.04em;padding:12px}
+  body[data-step="1"] #step1{display:block}
+  body[data-step="1"] #app{display:none}
+  .app{grid-template-columns:1fr minmax(380px,440px);gap:0;padding:0 0 0 0}
+  .view{grid-column:1;grid-row:1;top:0;height:calc(100vh - 62px);padding:0 10px 10px 22px}
+  #stage{height:100%;min-height:380px;background:transparent;box-shadow:none;border-radius:0}
+  .panel{grid-column:2;grid-row:1;position:sticky;top:0;height:calc(100vh - 62px);gap:0;background:rgba(255,255,255,.55);border-left:1px solid #d3d7d9}
+  .pbody{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+  .pfoot{flex:none;background:#fff;border-top:1px solid #d3d7d9;padding:12px 16px 14px;box-shadow:0 -6px 16px rgba(0,0,0,.05)}
+  .ptot{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mut)}
+  .ptot b{font-size:19px;color:var(--ink)}
+  .pvat{font-size:12px;color:var(--mut);text-align:right}
+  .pnote{font-size:12px;color:var(--ink);margin:6px 0 10px}
+  .pbtns{display:flex;gap:8px;align-items:center}
+  .pbtns .ic{width:42px;padding:0;border-radius:50%;background:#e9ecec;border:none;font-size:17px}
+  #fNext{border-radius:2px;padding:11px 22px;letter-spacing:.04em;font-weight:600}
+  .jump{display:none}
+  .app[data-step="2"] .card:not([data-step="2"]),.app[data-step="3"] .card:not([data-step="3"]),.app[data-step="4"] .card:not([data-step="4"]){display:none}
+  .card{background:transparent;box-shadow:none;padding:4px 2px}
+  .fold,details.card{background:#fff;box-shadow:var(--sh);padding:0}
+  .card h2{font-size:17px;font-weight:600;margin:0 0 14px}
+  .card h2 i,.fold>summary i{display:none}
+  #c1 label,#c2 label{font-size:15px;color:var(--ink);font-weight:500;margin:16px 0 8px}
+  #c1 select.hid{display:none}
+  .segb{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+  .segb button{border:1px solid #cfd4d6;background:#f4f5f5;border-radius:3px;padding:12px 8px;font-size:13px;text-align:center;line-height:1.25}
+  .segb button.on{background:#d9dcdd;border-color:#3b4a46;font-weight:600}
+  .sw{gap:10px}
+  .sw button{flex-direction:column;border-radius:3px;border:1px solid #d3d7d9;background:transparent;padding:0;gap:6px;width:calc(33.3% - 8px);font-size:13px;color:var(--mut)}
+  .sw button i{width:100%;height:56px;border-radius:2px;border:none}
+  .sw button.on{background:transparent;border-color:#3b4a46;color:var(--ink)}
+  .tabs{background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:0}
+  .tabs button{border-radius:0}
+  .tabs button.on{box-shadow:none;border-bottom:2px solid var(--acc);font-weight:600;background:transparent}
+  .foot{padding:6px 0 0}
+  @media(max-width:860px){
+    header.top{padding:10px 12px;gap:10px} header.top h1{display:none}
+    #steps .st span{display:none} #steps .st.cur span{display:inline}
+    .app{grid-template-columns:1fr}
+    .view{grid-column:1;grid-row:1;height:auto;padding:0;margin:0;position:sticky;top:0;z-index:30}
+    #stage{height:40vh;min-height:240px;border-radius:0}
+    body.bigview #stage{height:72vh}
+    .panel{grid-column:1;grid-row:2;position:static;height:auto;background:transparent;border:none}
+    .pbody{overflow:visible;padding:12px 12px 150px}
+    .pfoot{position:fixed;left:0;right:0;bottom:0;z-index:40}
+    .tpl .thumb{height:150px}
+    #step1 h2{font-size:22px}
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Konfigurátor hliníkových plotov a brán</h1>
-  <span>komponenty podľa sortimentu umakov.sk · 3D náhľad</span>
+<header class="top">
+  <h1>Konfigurátor plotov</h1>
+  <nav id="steps" aria-label="Kroky"></nav>
 </header>
+<section id="step1">
+  <h2>Vyberte východiskovú šablónu</h2>
+  <div class="tpls">
+    <div class="tpl"><div class="thumb"><svg viewBox="0 0 200 120"><rect x="20" y="20" width="160" height="80" fill="#e9ebec"/><path d="M20 98H180" stroke="#222" stroke-width="5" fill="none"/></svg></div><div class="tn">Rovný plot</div><button class="primary" data-tpl="straight">VYBRAŤ</button></div>
+    <div class="tpl"><div class="thumb"><svg viewBox="0 0 200 120"><rect x="20" y="20" width="160" height="80" fill="#e9ebec"/><path d="M20 98H180V22" stroke="#222" stroke-width="5" fill="none"/></svg></div><div class="tn">Pôdorys L</div><button class="primary" data-tpl="L">VYBRAŤ</button></div>
+    <div class="tpl"><div class="thumb"><svg viewBox="0 0 200 120"><rect x="20" y="20" width="160" height="80" fill="#e9ebec"/><path d="M22 22V98H178V22" stroke="#222" stroke-width="5" fill="none"/></svg></div><div class="tn">Pôdorys U</div><button class="primary" data-tpl="U">VYBRAŤ</button></div>
+    <div class="tpl"><div class="thumb"><svg viewBox="0 0 200 120"><rect x="20" y="20" width="160" height="80" fill="#e9ebec"/><path d="M20 98H100" stroke="#222" stroke-width="5" fill="none"/><rect x="100" y="90" width="40" height="16" fill="#1b5e4b"/><path d="M140 98H180" stroke="#222" stroke-width="5" fill="none"/></svg></div><div class="tn">Pokračovať s aktuálnym návrhom</div><button class="primary" data-tpl="keep">VYBRAŤ</button></div>
+  </div>
+</section>
 
 <div id="toast"></div>
-<div class="app">
+<div class="app" id="app">
   <div class="panel">
+   <div class="pbody">
     <nav class="jump"><a href="#c1">Parametre</a><a href="#c2">Prvky</a><a href="#c3">Súpis a cena</a><a href="#c5">Dopyt</a><a href="#priceCard">Cenník</a><a href="#reportCard">Výkres</a></nav>
-    <div class="card" id="c1">
-      <h2><i>1</i> Výplň a farba</h2>
+    <div class="card" id="c1" data-step="3">
+      <h2>Konfigurácia výplne</h2>
       <label for="model">Systém výplne</label>
       <select id="model">
         <option value="20">Model 20 – lamelový systém</option>
@@ -253,8 +331,8 @@
       </details>
     </div>
 
-    <div class="card" id="c2">
-      <h2><i>2</i> Skladba oplotenia</h2>
+    <div class="card" id="c2" data-step="2">
+      <h2>Skladba oplotenia</h2>
       <div class="btns" style="margin-bottom:10px">
         <button data-preset="straight">Rovný</button>
         <button data-preset="L">Tvar L</button>
@@ -279,8 +357,8 @@
       <div class="note">Dĺžky sú vzdialenosti medzi osami stĺpikov. Plot sa delí na polia (predvolene max. 2,0 m; dĺžku poľa môžeš zmeniť, nad 2 m stránka upozorní). Zalomenie 90° vyberieš pri prvku, ktorý za rohom nasleduje. Pre tvar L alebo U použi „doľava“ – oplotenie tak obklopí pozemok. Svah sa zobrazuje zjednodušene (stupňovitý plot).</div>
     </div>
 
-    <div class="card" id="c3">
-      <h2><i>3</i> Súpis a cena</h2>
+    <div class="card" id="c3" data-step="4">
+      <h2>Súhrn – súpis a cena</h2>
       <div class="tabs"><button id="tabOrder" class="on">Čo objednať</button><button id="tabPrice">Cenová kalkulácia</button></div>
       <div id="paneOrder">
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="extras" checked> zahrnúť doplnkový materiál (krytky, skrutky, závesy, dorazy) *</label>
@@ -297,8 +375,8 @@
       </div>
     </div>
 
-    <details class="card fold" id="c5">
-      <summary><i>4</i> Dopyt a uloženie konfigurácie</summary>
+    <details class="card fold" id="c5" data-step="4">
+      <summary>Dopyt a uloženie konfigurácie</summary>
       <div class="btns">
         <button class="primary" id="mkInq">Vytvoriť dopyt pre umakov</button>
       </div>
@@ -316,8 +394,8 @@
       <div class="note"><span id="cfgMsg"></span> Odkaz s konfiguráciou funguje po nahratí stránky na vlastný hosting (napr. Cloudflare); v náhľade použi kód.</div>
     </details>
 
-    <details class="card fold" id="priceCard">
-      <summary><i>5</i> Cenník a katalógové čísla (import Excel)</summary>
+    <details class="card fold" id="priceCard" data-step="4">
+      <summary>Cenník a katalógové čísla (import Excel)</summary>
       <div class="note" style="margin-top:0">Nahraj <b>Excel (.xlsx) alebo CSV</b>. List <b>Cenník</b>: stĺpce „Katalógové číslo“, „Názov“, „Cena bez DPH“ (export z ERP – farbu a dĺžku stránka prečíta z čísla, napr. FG/PRO70x70-6000-R7016). List <b>Zostavy</b>: čo patrí ku ktorému prvku (napr. ku stĺpiku 70×70 krytka a kotvy). Po nahraní cenníka sa v súpise ukážu presné katalógové čísla; čo v cenníku chýba, stránka vypíše. Údaje sa ukladajú v tomto prehliadači.</div>
       <div class="note" id="skuInfo"></div>
       <div class="btns" style="margin-top:10px">
@@ -335,14 +413,27 @@
       <details><summary>Upraviť ceny ručne</summary><div id="priceTable"></div></details>
     </details>
 
-    <div class="card" id="reportCard">
-      <h2><i>6</i> Výkres a tlač</h2>
+    <div class="card" id="reportCard" data-step="4">
+      <h2>Výkres a tlač</h2>
       <div class="btns noprint"><button class="primary" id="printBtn">Tlačiť / uložiť ako PDF</button>
         <label class="chk"><input type="checkbox" id="showPrice"> zobraziť orientačnú cenu</label></div>
       <div class="note noprint" id="printMsg">Tlač zahrnie len tento výkres. Ak sa okno tlače v náhľade neotvorí, nahraj stránku na vlastný hosting.</div>
       <div id="report"></div>
     </div>
     <footer class="foot">© Olejnik 2026 · verzia <span id="appVer"></span></footer>
+   </div>
+   <div class="pfoot">
+     <div class="ptot"><span>Celková cena bez DPH</span><b id="totalPrice">–</b></div>
+     <div class="pvat" id="totalVat"></div>
+     <div class="pnote">Cena je orientačná a po vložení do košíka sa prepočíta podľa cenníka.</div>
+     <div class="pbtns">
+       <button type="button" class="ic" id="fSave" title="Uložiť konfiguráciu (skopíruje kód)">💾</button>
+       <button type="button" class="ic" id="fMail" title="Vytvoriť dopyt">✉</button>
+       <span style="flex:1"></span>
+       <button type="button" class="ic" id="fBack" title="Späť">‹</button>
+       <button type="button" class="primary" id="fNext">ĎALŠÍ KROK</button>
+     </div>
+   </div>
   </div>
 
   <div class="view">
@@ -1097,7 +1188,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='2.0';
+const APP_VERSION='3.0';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1333,6 +1424,7 @@ function renderBOM(){
     return `<tr><td><a href="${l.sku?'https://umakov.sk/search?q='+encodeURIComponent(l.sku):q(l.term)}" target="_blank" rel="noopener">${l.name}</a>${l.est?' *':''}${l.sku?`<br><button class="sku" data-copy="${l.sku}" title="Kopírovať katalógové číslo">${l.sku}</button>`:''}</td><td class="n">${l.qty} ${l.unit}</td><td class="n">${fmt(t)} €</td></tr>`;
   }).join('');
   const vat=sum*CATALOG.vat;
+  { const tp=$('totalPrice'); if(tp) tp.textContent=fmt(sum)+' €'; const tv=$('totalVat'); if(tv) tv.textContent='s DPH '+fmt(sum+vat)+' €'; }
   $('bom').innerHTML = `
     <table><thead><tr><th>Komponent</th><th class="n">Množ.</th><th class="n">Cena bez DPH</th></tr></thead><tbody>${rows||'<tr><td colspan="3">Pridajte aspoň jeden prvok.</td></tr>'}</tbody></table>
     <div class="tot"><span>Spolu bez DPH</span><span>${fmt(sum)} €</span></div>
@@ -1949,6 +2041,53 @@ $('showPrice').onchange=renderReport;
 $('printBtn').onclick=()=>{ renderReport(); try{ window.print(); }catch(_){ $('printMsg').textContent='Tlač nie je v tomto okne povolená – nahraj stránku na vlastný hosting.'; } };
 
 /* ================= Štart ================= */
+/* ================= Sprievodca: kroky, výber šablóny, dlaždice ================= */
+const STEP_NAMES=['Prechádzať','Dizajn','Konfigurovať','Súhrn'];
+let curStep=1;
+function renderSteps(){
+  $('steps').innerHTML=STEP_NAMES.map((n,i)=>{
+    const k=i+1, cls=k<curStep?'done':k===curStep?'cur':'';
+    return (i?'<span class="ln"></span>':'')+`<button type="button" class="st ${cls}" data-go="${k}"><b>${k<curStep?'✓':k}</b><span>${n}</span></button>`;
+  }).join('');
+}
+function goStep(n){
+  curStep=Math.max(1,Math.min(4,n));
+  document.body.dataset.step=curStep; $('app').dataset.step=curStep;
+  renderSteps();
+  $('fNext').textContent = curStep===4 ? 'VYTVORIŤ DOPYT' : 'ĎALŠÍ KROK';
+  $('fBack').style.visibility = curStep>1 ? 'visible':'hidden';
+  const pb=document.querySelector('.pbody'); if(pb) pb.scrollTop=0; window.scrollTo(0,0);
+  if(curStep===2) $('topView').click(); else if(curStep===3) $('resetView').click();
+  if(curStep>1) setTimeout(()=>{ try{ resize(); }catch(_){} },30);
+}
+$('steps').onclick=e=>{ const b=e.target.closest('[data-go]'); if(b) goStep(+b.dataset.go); };
+$('fBack').onclick=()=>goStep(curStep-1);
+$('fNext').onclick=()=>{
+  if(curStep<4) goStep(curStep+1);
+  else { const d=$('c5'); d.open=true; $('mkInq').click(); d.scrollIntoView({behavior:'smooth',block:'start'}); }
+};
+$('fSave').onclick=async()=>{ $('cfgSave').click(); const v=$('cfgCode').value; if(v){ const ok=await copyRaw(v); toast(ok?'Konfigurácia uložená – kód je skopírovaný':'Kód konfigurácie je v kroku Súhrn'); } };
+$('fMail').onclick=()=>{ goStep(4); const d=$('c5'); d.open=true; $('mkInq').click(); setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),50); };
+document.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{
+  const t=b.dataset.tpl;
+  if(t!=='keep'){ const pb=document.querySelector('[data-preset="'+t+'"]'); if(pb) pb.click(); }
+  goStep(2);
+});
+/* výber možností dlaždicami (select zostáva skrytý a funguje ďalej) */
+const SEGB=['model','slatW','bladeW','gap20','lapSel','post','orient'];
+const segState={};
+function enhanceSel(id){
+  const sel=$(id); if(!sel) return;
+  const w=document.createElement('div'); w.className='segb'; sel.after(w); sel.classList.add('hid');
+  const build=()=>{ w.innerHTML=[...sel.options].map(o=>`<button type="button" data-v="${o.value}">${o.textContent}</button>`).join(''); };
+  build();
+  w.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; sel.value=b.dataset.v; sel.dispatchEvent(new Event('change',{bubbles:true})); syncSeg(); };
+  segState[id]={sel,w};
+}
+function syncSeg(){ Object.values(segState).forEach(({sel,w})=>{ w.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===sel.value)); }); }
+SEGB.forEach(enhanceSel); syncSeg(); setInterval(syncSeg,300);
+document.body.dataset.step=1; $('app').dataset.step=1; renderSteps(); $('fBack').style.visibility='hidden';
+
 syncLabels(); syncGap(); markColor(); renderSegs(); fitCam(); resize(); refresh(); loop();
 try{
   const m=(location.hash||'').match(/^#c=(.+)$/);
