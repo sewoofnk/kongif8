@@ -693,13 +693,22 @@ function gateN(H){
   const gap=state.gap20===0?0.003:state.gap20/1000, sl=state.slatW/1000;
   return Math.max(1,Math.floor((H-0.065+gap)/(sl+gap)+1e-9));
 }
+const GATE_FIELD_MAX=2.0;
 function makeLeaf(w,h,mat,fillMat,nSlat){
   const g = new THREE.Group(), f = 0.04;
   box(g, 0,0,-0.02, f,h,0.04, mat);
   box(g, w-f,0,-0.02, f,h,0.04, mat);
   box(g, f,0,-0.02, w-2*f,f,0.04, mat);
   box(g, f,h-f,-0.02, w-2*f,f,0.04, mat);
-  fillRect(g, f,f,w-2*f,h-2*f, fillMat, nSlat);
+  /* široké krídlo (napr. posuvná brána 4 m) sa delí na polia max. 2000 mm; medzi nimi je zvislá spojka */
+  const iw=w-2*f, nSec=Math.max(1,Math.ceil(iw/GATE_FIELD_MAX-1e-9)), bar=0.04;
+  if(nSec>1){
+    const sw=(iw-(nSec-1)*bar)/nSec;
+    for(let i=0;i<nSec;i++){
+      fillRect(g, f+i*(sw+bar),f,sw,h-2*f, fillMat, nSlat);
+      if(i<nSec-1) box(g, f+i*(sw+bar)+sw,f,-0.02, bar,h-2*f,0.04, mat);
+    }
+  } else fillRect(g, f,f,iw,h-2*f, fillMat, nSlat);
   return g;
 }
 
@@ -1201,7 +1210,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.1';
+const APP_VERSION='3.2';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1999,6 +2008,8 @@ function elevSVG(){
     } else {
       const lbl=s.type==='wicket'?'bránka':s.type==='slide'?(s.dir>0?'posuvná →':'← posuvná'):'dvojkrídlová';
       g+=`<rect x="${x0+pa/2}" y="${-(sp.e0+H)+0.05}" width="${len-pa}" height="${H-0.05}" fill="${col}" fill-opacity="0.55" stroke="#222" stroke-width="0.015" stroke-dasharray="0.1 0.05"/>`;
+      { const iw=len-pa-0.1, nS=Math.max(1,Math.ceil(iw/GATE_FIELD_MAX-1e-9)), leaves=s.type==='swing'?2:1;
+        if(leaves===1&&nS>1) for(let q=1;q<nS;q++){ const xx=x0+pa/2+0.05+q*(len-pa-0.1)/nS; g+=`<line x1="${xx}" y1="${-(sp.e0+H)+0.05}" x2="${xx}" y2="${-sp.e0}" stroke="#222" stroke-width="0.015"/>`; } }
       if(s.type==='swing') g+=`<line x1="${x0+len/2}" y1="${-(sp.e0+H)+0.05}" x2="${x0+len/2}" y2="${-sp.e0}" stroke="#222" stroke-width="0.015"/>`;
       g+=`<text x="${x0+len/2}" y="${-(sp.e0+H/2)}" text-anchor="middle" font-size="${fs}" fill="#fff" stroke="#000" stroke-width="${fs*0.03}">${lbl}</text>`;
     }
