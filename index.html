@@ -825,8 +825,10 @@ function build(){
   const isWall=s=>s&&s.type==='fence'&&s.mount==='wall';
   /* hranica poľa k je „múr“: celý prvok do tvárnic, alebo stĺpik nahradený adaptérom + betónovým múrom (len vnútorné a krajné hranice trasy) */
   const nSeg=L.arr.length;
-  const wallB=(sp,k)=>{ const s=sp.s; if(isWall(s)) return true; if(s.type!=='fence'||!s.wb||!s.wb[k]) return false;
-    return (k>0&&k<sp.n)||(k===0&&sp.i===0)||(k===sp.n&&sp.i===nSeg-1); };
+  const wallB=(sp,k)=>{ const s=sp.s; if(isWall(s)) return true;
+    if(k===0) return !!(s.wb&&s.wb[0]);                                  // začiatok prvku (aj styk s predchádzajúcim prvkom)
+    if(k===sp.n){ const nx=L.arr[sp.i+1]; return nx?!!(nx.s.wb&&nx.s.wb[0]):!!(s.wb&&s.wb[sp.n]); }   // koniec prvku = začiatok ďalšieho
+    return !!(s.type==='fence'&&s.wb&&s.wb[k]); };
   L.arr.forEach((sp,i)=>{
     const c=zr(Math.cos(sp.phi)), s=zr(Math.sin(sp.phi));
     const put=(post,o)=>{ if(post) posts.push(Object.assign({col:state.postColor==='same'?colOf(sp.s):state.postColor},o)); else pillars.push(o); };
@@ -834,7 +836,7 @@ function build(){
       const x=sp.xs[k];
       let top=sp.tops[k];
       if(k===0 && i>0){ const pv=L.arr[i-1]; top=Math.max(top,pv.tops[pv.n]); }
-      const need = k>0 ? !wallB(sp,k) : (i===0 ? !wallB(sp,0) : (!isWall(sp.s)||!isWall(L.arr[i-1].s)));
+      const need = k>0 ? !wallB(sp,k) : (i===0 ? !wallB(sp,0) : !((isWall(sp.s)&&isWall(L.arr[i-1].s))||(sp.s.wb&&sp.s.wb[0])));
       put(need,{x:sp.px+c*x, z:sp.pz-s*x, phi:sp.phi, t:sp.t0+x, g:sp.g[k], top, seg:sp.i, k});
     }
     if(i===L.arr.length-1) put(!wallB(sp,sp.n),{x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n], seg:sp.i, k:sp.n});
@@ -1107,11 +1109,8 @@ function postMoveInfo(pi){
 }
 function postMountHtml(pi){
   const m=stats.postMeta&&stats.postMeta[pi]; if(!m) return '';
-  const sg=state.segs[m.seg]; if(!sg||sg.type!=='fence') return '';
-  const n=fieldXs(sg).length-1, last=state.segs.length-1, k=m.k;
-  const ok=(k>0&&k<n)||(k===0&&m.seg===0)||(k===n&&m.seg===last);
-  if(!ok) return '';
-  return `<button id="pkToWall">Zmeniť na adaptér + betónový múr</button>`;
+  const sg=state.segs[m.seg]; if(!sg||sg.mount==='wall') return '';
+  return `<label>Typ stĺpika</label><select id="pkType"><option value="" selected>Štandardný stĺpik</option><option value="custom">VLASTNÝ – betónový múr + adaptéry</option></select>`;
 }
 function postMoveHtml(pi){
   const I=postMoveInfo(pi), f=v=>String(Math.round(v*100)/100).replace('.',',');
@@ -1226,9 +1225,10 @@ function showPick(){
   });
   el.addEventListener('click',e=>{
     if(!sel) return;
-    if(e.target.id==='pkToWall'&&sel.kind==='post'){ const m=stats.postMeta[sel.i]; const sg=state.segs[m.seg]; if(!sg) return; (sg.wb=sg.wb||{})[m.k]=true; state.postOv={}; sel={kind:'pillar',seg:m.seg,k:m.k}; renderSegs(); refresh(); showPick(); drawSel(); }
+    if((e.target.id==='pkToWall'||(e.target.id==='pkType'&&e.target.value==='custom'))&&sel.kind==='post'){ const m=stats.postMeta[sel.i]; const sg=state.segs[m.seg]; if(!sg) return; (sg.wb=sg.wb||{})[m.k]=true; state.postOv={}; sel={kind:'pillar',seg:m.seg,k:m.k}; renderSegs(); refresh(); showPick(); drawSel(); }
     else if(e.target.id==='pkToPost'&&sel.kind==='pillar'){ const sg=state.segs[sel.seg]; if(!sg||!sg.wb) return; delete sg.wb[sel.k]; if(!Object.keys(sg.wb).length) delete sg.wb; state.postOv={}; sel=null; renderSegs(); refresh(); showPick(); drawSel(); }
   });
+  el.addEventListener('change',e=>{ if(e.target.id==='pkType'&&e.target.value==='custom'&&sel&&sel.kind==='post'){ const m=stats.postMeta[sel.i]; const sg=state.segs[m.seg]; if(!sg) return; (sg.wb=sg.wb||{})[m.k]=true; state.postOv={}; sel={kind:'pillar',seg:m.seg,k:m.k}; renderSegs(); refresh(); showPick(); drawSel(); } });
   el.addEventListener('click',e=>{ const b=e.target.closest('[data-pm]'); if(!b||!sel||sel.kind!=='post') return; const I=postMoveInfo(sel.i); if(I) movePost(sel.i,I.x+parseFloat(b.dataset.pm)); });
   el.addEventListener('change',e=>{ if(e.target.id==='pkMove'&&sel&&sel.kind==='post'){ const v=parseFloat(e.target.value); if(v>=0) movePost(sel.i,v); } });
   el.addEventListener('input',e=>{ if(e.target.id==='pkFl'&&sel&&sel.kind==='slat'){ const v=parseFloat(e.target.value); if(v>0) setFieldLen(sel.seg,sel.k,v); } });
@@ -1436,7 +1436,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.5';
+const APP_VERSION='4.6';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
@@ -1803,7 +1803,7 @@ function renderWarns(){
   });
   state.segs.forEach((s,i)=>{ if(s.type!=='fence') return; const xs=fieldXs(s); const bad=[]; for(let k=0;k<xs.length-1;k++){ const d=xs[k+1]-xs[k]; if(d>FIELD_DEF+1e-6) bad.push(`pole ${k+1} = ${fmt(d)} m`); }
     if(bad.length) w.push(`Prvok ${i+1}: ${bad.join(', ')} – odporúčaná max. dĺžka poľa je 2,0 m (2000 mm). Dlhšie pole sa viac prehýba a stĺpiky/adaptéry treba overiť u predajcu.`); });
-  state.segs.forEach((s,i)=>{ if(s.type==='fence'&&s.wb&&Object.keys(s.wb).length&&s.mount!=='wall') w.push(`Prvok ${i+1}: ${Object.keys(s.wb).length} stĺpik(y) nahradené adaptérom a betónovým múrom (pilier 250 mm) – kotvy sú odhad.`); });
+  state.segs.forEach((s,i)=>{ if(s.wb&&Object.keys(s.wb).length&&s.mount!=='wall') w.push(`Prvok ${i+1}: ${Object.keys(s.wb).length} stĺpik(y) nahradené adaptérom a betónovým múrom (pilier 250 mm) – kotvy sú odhad.`); });
   state.segs.forEach((s,i)=>{ if(s.type==='fence'&&s.mount==='wall') w.push(`Prvok ${i+1}: uchytenie do tvárnic – počítajú sa len adaptéry (bez stĺpikov). Predpokladá sa pilier z tvárnic šírky 250 mm; kotvy/hmoždinky pre adaptéry sú odhad.`); });
   if(stats && stats.upgraded>0) w.push(`Stĺpik 50×60 je dovolený len do výšky 1,0 m. ${stats.upgraded} stĺpikov vyšších ako 1,0 m má automaticky rozmer 70×70 (pozri súpis).`);
   const Hmax=Math.max(...state.segs.map(segH),0);
@@ -2059,7 +2059,7 @@ function applyCfg(o){
       if(COLORS.some(c=>c.id===s.color)) r.color=s.color;
       if(s.type==='fence' && s.rise) r.rise=num(s.rise,-1.5,1.5,0);
       if(s.type==='fence' && s.mount==='wall') r.mount='wall';
-      if(s.type==='fence' && s.wb && typeof s.wb==='object'){ const wb={}; Object.keys(s.wb).forEach(k=>{ if(/^\d{1,2}$/.test(k)&&s.wb[k]) wb[k]=true; }); if(Object.keys(wb).length) r.wb=wb; }
+      if(s.wb && typeof s.wb==='object'){ const wb={}; Object.keys(s.wb).forEach(k=>{ if(/^\d{1,2}$/.test(k)&&s.wb[k]) wb[k]=true; }); if(Object.keys(wb).length) r.wb=wb; }
       if(s.type==='fence' && s.field>0) r.field=num(s.field,0.3,4,2);
       if(s.type==='fence' && Array.isArray(s.fl) && s.fl.length<=40 && s.fl.every(v=>v>=0.3&&v<=4)) r.fl=s.fl.map(Number);
       if(s.type==='wicket') r.hinge=s.hinge==='R'?'R':'L';
