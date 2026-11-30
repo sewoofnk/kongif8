@@ -1243,7 +1243,7 @@ function showPick(){
     else if(f==='turn') s.turn=+v;
     if(f==='turn'||f==='len') fitCam();
     renderSegs(); refresh();
-    if(!live) showPick();
+    if(!live && f!=='color' && f!=='hinge' && f!=='dir' && f!=='motor') showPick();   // výber (select) nemá strácať fokus
   };
   el.addEventListener('input',e=>{ const f=e.target.dataset&&e.target.dataset.sf; if(!f||!sel||sel.kind!=='seg') return; if(e.target.type==='number') applySeg(f,e.target.value,true); });
   el.addEventListener('change',e=>{ const f=e.target.dataset&&e.target.dataset.sf; if(!f||!sel||sel.kind!=='seg') return; applySeg(f,e.target.type==='checkbox'?e.target.checked:e.target.value,false); });
@@ -1475,7 +1475,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.9';
+const APP_VERSION='6.0';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
