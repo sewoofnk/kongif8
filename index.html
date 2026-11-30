@@ -869,6 +869,9 @@ function build(){
     const cid=colOf(s), M=matsFor(cid), frameMat=M.frame, fillMat=M.fill;
     const sg=new THREE.Group(); sg.userData.seg=state.segs.indexOf(s); sg.position.set(sp.px,0,sp.pz); sg.rotation.y=sp.phi; world.add(sg);
     const x0=pa/2, x1=len-pa/2, cx=len/2;
+    /* betónový múr pri bráne (zobrazenie) – automaticky pri všetkých bránach; na strane, kde nesusedí ďalší prvok */
+    const decoWall=(wx,cw)=>{ const cm=mkMat('#a7a49c',{metalness:0,roughness:.95}); box(sg, wx,e0,-0.125, cw,H,0.25, cm); box(sg, wx-0.02,e0+H,-0.145, cw+0.04,0.05,0.29, cm); };
+    const freeL=sp.i===0, freeR=sp.i===L.arr.length-1;
 
     // terén pod prvkom (svah / vyvýšené miesto)
     if(Math.max(sp.e0,sp.e1)>0.001){
@@ -929,6 +932,7 @@ function build(){
       const hx = s.hinge==='R' ? -w+0.07 : w-0.07;
       box(leaf, hx-0.02,h*0.48,0.02, 0.04,0.14,0.03, mkMat('#c9ccd0'));
       sg.add(pivot);
+      if(freeL) decoWall(x0-0.02-0.5,0.5); if(freeR) decoWall(x1+0.02,0.5);
       const sign = s.hinge==='R' ? -1 : 1;
       animators.push(o=>{ pivot.rotation.y = sign*o*Math.PI*0.45; });
       stats.wicket.push(s);
@@ -941,6 +945,7 @@ function build(){
       const rf=makeLeaf(half,h,frameMat,fillMat,gateN(H)); rf.position.x=-half; Rg.add(rf);
       stats.gateFill.set(s,{leaves:2,lens:curPieces.slice(),n:gateN(H)}); curPieces=null;
       sg.add(Lg); sg.add(Rg);
+      if(freeL) decoWall(x0-0.02-0.5,0.5); if(freeR) decoWall(x1+0.02,0.5);
       if(s.motor){
         const gm=mkMat('#b9bdc2',{metalness:.4,roughness:.5}), zi=-0.13;
         [[1,Lg,x0+0.01],[-1,Rg,x1-0.01]].forEach(([d,grp,hx])=>{
@@ -977,10 +982,10 @@ function build(){
       [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
       box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
       let mx=0;
+      if(W===0){ const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; decoWall(wx2,cw); if(dir>0?freeL:freeR) decoWall(dir>0?x0-0.02-0.5:x1+0.02,0.5); }
       if(s.motor){
         if(W>0) mx=dir>0?len-W/2-0.15:W/2-0.15;
-        else { const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw, cm=mkMat('#a7a49c',{metalness:0,roughness:.95});   // múr pri pohone (zobrazený aj bez zadaného múru)
-          box(sg, wx2,e0,-0.125, cw,H,0.25, cm); box(sg, wx2-0.02,e0+H,-0.145, cw+0.04,0.05,0.29, cm); mx=wx2+cw/2-0.15; } box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
+        else { const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw; mx=wx2+cw/2-0.15; } box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
       sg.add(g);
       animators.push(o=>{ g.position.x = sx0+0.01 + dir*o*(w+0.02); });
       stats.slide.push(s);
@@ -1431,7 +1436,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.4';
+const APP_VERSION='4.5';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
