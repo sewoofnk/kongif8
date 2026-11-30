@@ -907,6 +907,14 @@ function build(){
       const rf=makeLeaf(half,h,frameMat,fillMat,gateN(H)); rf.position.x=-half; Rg.add(rf);
       stats.gateFill.set(s,{leaves:2,lens:curPieces.slice(),n:gateN(H)}); curPieces=null;
       sg.add(Lg); sg.add(Rg);
+      if(s.motor){
+        const gm=mkMat('#b9bdc2',{metalness:.4,roughness:.5}), zi=-0.13;
+        [[1,Lg,x0+0.01],[-1,Rg,x1-0.01]].forEach(([d,grp,hx])=>{
+          box(sg, d>0?hx+0.02:hx-0.5,e0+0.22,zi-0.04, 0.48,0.09,0.08, gm);       // teleso pohonu pri stĺpe
+          const arm=new THREE.Mesh(unit,gm); arm.scale.set(0.45*half,0.03,0.03); arm.position.set(d*0.45*half*0.5+d*0.03,0.2,-0.1); arm.rotation.y=d*0.0; grp.add(arm); // rameno na krídle
+          box(grp, d>0?0.45*half-0.02:-0.45*half-0.02,0.17,-0.12, 0.04,0.07,0.07, mkMat('#d5d8dc'));
+        });
+      }
       animators.push(o=>{ Lg.rotation.y=o*Math.PI*0.48; Rg.rotation.y=-o*Math.PI*0.48; });
       stats.swing.push(s);
     }
@@ -914,18 +922,28 @@ function build(){
       const W=Math.min(s.wall||0,len-0.5), sx0=(W>0&&s.dir<0)?W:x0, sx1=(W>0&&s.dir>0)?len-W:x1;
       if(W>0){
         const wx=s.dir>0?len-W:0, concrete=mkMat('#a7a49c',{metalness:0,roughness:.95});
-        box(sg, wx,e0,-(pb/2+0.35), W,H,0.25, concrete);
-        box(sg, wx-0.02,e0+H,-(pb/2+0.37), W+0.04,0.05,0.29, concrete);
+        box(sg, wx,e0,-0.125, W,H,0.25, concrete);
+        box(sg, wx-0.02,e0+H,-0.145, W+0.04,0.05,0.29, concrete);
       }
       const w=sx1-sx0-0.02, h=H-clear-0.04;
       curPieces=[]; const leaf=makeLeaf(w,h,frameMat,fillMat,gateN(H)); stats.gateFill.set(s,{leaves:1,lens:curPieces.slice(),n:gateN(H)}); curPieces=null;
       const g=new THREE.Group();
-      g.position.set(sx0+0.01,e0+clear+0.02,-(pb/2+0.045));
+      const zl = W>0 ? -0.2 : -(pb/2+0.06);
+      g.position.set(sx0+0.01,e0+clear+0.02,zl);
       g.add(leaf);
-      const trackLen = w*2;
-      box(sg, s.dir>0 ? sx0 : sx1-trackLen, e0,-(pb/2+0.07), trackLen,0.025,0.05, mkMat('#555a60'));
-      sg.add(g);
       const dir=s.dir>0?1:-1;
+      /* samonosná brána: spodný nosný profil s koncom (konzola) na strane otvárania, napínač, kolieska, pohon */
+      const tl=Math.min(2.2,Math.max(0.8,w*0.45)), dk=frameMat, zinc=mkMat('#b9bec3',{metalness:.6,roughness:.4});
+      box(g, dir>0?0:-tl,-0.03,-0.05, w+tl,0.1,0.1, dk);
+      const ex=dir>0?w+tl:-tl, bx=dir>0?w:0, dxl=ex-bx, dyl=0.07-(h*0.85);
+      box(g, ex-(dir>0?0.05:0),0,-0.05, 0.05,h*0.55,0.1, dk);                                // vodiaci stĺpik na konci konzoly
+      const br=new THREE.Mesh(unit,zinc); const Ld=Math.hypot(dxl,dyl);
+      br.scale.set(Ld,0.025,0.025); br.position.set(bx+dxl/2,h*0.85+dyl/2,-0.1); br.rotation.z=Math.atan2(dyl,dxl); g.add(br);   // napínač
+      const t0=sx0+0.01+(dir>0?w+tl-0.15:-tl+0.05);
+      [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
+      box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
+      if(s.motor){ const mx=sx0+0.01+(dir>0?w+tl*0.4:-tl*0.4-0.3); box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
+      sg.add(g);
       animators.push(o=>{ g.position.x = sx0+0.01 + dir*o*(w+0.02); });
       stats.slide.push(s);
     }
@@ -1200,7 +1218,7 @@ const _v=new THREE.Vector3();
 /* kóty v pohľade zhora */
 const dimSvg=document.createElementNS('http://www.w3.org/2000/svg','svg'); dimSvg.id='dimSvg'; stage.appendChild(dimSvg);
 function updateDims(){
-  if(!lastLayout||!lastLayout.arr||!lastLayout.arr.length||!(cam.phi<0.45)){ if(dimSvg.style.display!=='none') dimSvg.style.display='none'; return; }
+  if(!lastLayout||!lastLayout.arr||!lastLayout.arr.length){ if(dimSvg.style.display!=='none') dimSvg.style.display='none'; return; }
   const W=stage.clientWidth, H=stage.clientHeight; let o='';
   const P=(x,z)=>{ _v.set(x,0.02,z).project(camera); return [(_v.x*0.5+0.5)*W,(-_v.y*0.5+0.5)*H]; };
   const f=n=>Math.round(n*1000)+' mm';
@@ -1330,7 +1348,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.8';
+const APP_VERSION='3.9';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
