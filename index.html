@@ -234,6 +234,8 @@
   }
 
   #dimSvg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4}
+  #dimSvg *{pointer-events:none}
+  #pick>b:first-child{cursor:move;touch-action:none;user-select:none}
   #dimSvg text{font:600 12px system-ui,Arial,sans-serif;fill:#1b2a33;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   #dimSvg text.f{font-weight:500;font-size:10.5px;fill:#55656f}
   #dimSvg line{stroke:#1b5e4b;stroke-width:1.2}
@@ -998,6 +1000,10 @@ stage.addEventListener('pointermove',e=>{
     if(pinch0>0) cam.r*=pinch0/d; pinch0=d;
   }
 });
+function initPickDrag(el){ let d=null;
+  el.addEventListener('pointerdown',e=>{ const h=e.target.closest('#pick>b:first-child'); if(!h) return; const r=el.getBoundingClientRect(), sr=stage.getBoundingClientRect(); d={dx:e.clientX-r.left,dy:e.clientY-r.top,sx:sr.left,sy:sr.top,w:sr.width,h:sr.height}; e.preventDefault(); e.stopPropagation(); });
+  window.addEventListener('pointermove',e=>{ if(!d) return; const x=Math.min(Math.max(e.clientX-d.sx-d.dx,0),d.w-60), y=Math.min(Math.max(e.clientY-d.sy-d.dy,0),d.h-40); pickPos={x,y}; el.style.left=x+'px'; el.style.top=y+'px'; el.style.right='auto'; });
+  window.addEventListener('pointerup',()=>{ d=null; }); }
 let down0=null;
 stage.addEventListener('pointerdown',e=>{ down0=e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu')?null:{x:e.clientX,y:e.clientY,t:Date.now()}; },true);
 stage.addEventListener('pointerup',e=>{
@@ -1088,9 +1094,11 @@ function movePost(pi,x){
   if(clamped) toast('Pole môže mať najviac 2,0 m (min. 0,3 m) – stĺpik sa posunul len po limit');
   refresh(); showPick(); drawSel();
 }
+let pickPos=null;
 function showPick(){
   const el=$('pick'); if(!el) return;
   if(!sel){ el.style.display='none'; return; }
+  setTimeout(()=>{ if(pickPos&&el.style.display!=='none'){ el.style.left=pickPos.x+'px'; el.style.top=pickPos.y+'px'; el.style.right='auto'; } },0);
   const colOpts=(cur,first)=>`<option value="">${first}</option>`+COLORS.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${c.name}</option>`).join('');
   if(sel.kind==='post'){
     const ov=(state.postOv&&state.postOv[sel.i])||{}, h=stats.postH?stats.postH[sel.i]:0;
@@ -1144,7 +1152,7 @@ function showPick(){
   el.style.display='block';
 }
 (function(){
-  const el=document.createElement('div'); el.id='pick'; el.style.display='none'; stage.appendChild(el);
+  const el=document.createElement('div'); el.id='pick'; el.style.display='none'; stage.appendChild(el); initPickDrag(el);
   el.addEventListener('pointerdown',e=>e.stopPropagation());
   el.addEventListener('click',e=>{ if(e.target.dataset.x){ sel=null; showPick(); drawSel(); } if(e.target.id==='pkAll'){ const c=($('pkCol').value); if(c){ state.postColor=c; $('postColor').value=c; state.postOv={}; } else { state.postColor='same'; $('postColor').value='same'; state.postOv={}; } refresh(); showPick(); } });
   const applySeg=(f,v,live)=>{
@@ -1350,7 +1358,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.1';
+const APP_VERSION='4.2';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
