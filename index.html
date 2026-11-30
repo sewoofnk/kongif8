@@ -273,6 +273,8 @@
   #dimSvg text.cl{pointer-events:all;cursor:pointer;text-decoration:underline dotted}
   #dimEdit{position:absolute;z-index:6;background:#fff;border:1px solid #ccd;border-radius:10px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:260px}
   #dimEdit input{width:90px}
+  #pick{z-index:30!important;touch-action:manipulation;pointer-events:auto}
+  .hint{pointer-events:none}
   #pick>b:first-child{cursor:move;touch-action:none;user-select:none}
   #dimSvg text{font:600 12px system-ui,Arial,sans-serif;fill:#1b2a33;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   #dimSvg text.f{font-weight:500;font-size:10.5px;fill:#55656f}
@@ -1063,6 +1065,7 @@ stage.addEventListener('pointermove',e=>{
   }
 });
 function initPickDrag(el){ let d=null;
+  ['pointerdown','wheel','contextmenu'].forEach(ev=>el.addEventListener(ev,e=>{ if(ev!=='pointerdown'||!e.target.closest('#pick>b:first-child')) e.stopPropagation(); }));
   el.addEventListener('pointerdown',e=>{ const h=e.target.closest('#pick>b:first-child'); if(!h) return; const r=el.getBoundingClientRect(), sr=stage.getBoundingClientRect(); d={dx:e.clientX-r.left,dy:e.clientY-r.top,sx:sr.left,sy:sr.top,w:sr.width,h:sr.height}; e.preventDefault(); e.stopPropagation(); });
   window.addEventListener('pointermove',e=>{ if(!d) return; const x=Math.min(Math.max(e.clientX-d.sx-d.dx,0),d.w-60), y=Math.min(Math.max(e.clientY-d.sy-d.dy,0),d.h-40); pickPos={x,y}; el.style.left=x+'px'; el.style.top=y+'px'; el.style.right='auto'; });
   window.addEventListener('pointerup',()=>{ d=null; }); }
@@ -1464,7 +1467,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.6';
+const APP_VERSION='5.7';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
