@@ -262,6 +262,9 @@
 
   #dimSvg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4}
   #dimSvg *{pointer-events:none}
+  #dimSvg text.cl{pointer-events:all;cursor:pointer;text-decoration:underline dotted}
+  #dimEdit{position:absolute;z-index:6;background:#fff;border:1px solid #ccd;border-radius:10px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:260px}
+  #dimEdit input{width:90px}
   #pick>b:first-child{cursor:move;touch-action:none;user-select:none}
   #dimSvg text{font:600 12px system-ui,Arial,sans-serif;fill:#1b2a33;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   #dimSvg text.f{font-weight:500;font-size:10.5px;fill:#55656f}
@@ -1017,7 +1020,7 @@ function updateCam(){
 }
 const ptrs = new Map(); let pinch0=0;
 stage.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu')) return;
+  if(e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu,#dimEdit,#dimSvg text.cl')) return;
   stage.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); }
@@ -1037,7 +1040,7 @@ function initPickDrag(el){ let d=null;
   window.addEventListener('pointermove',e=>{ if(!d) return; const x=Math.min(Math.max(e.clientX-d.sx-d.dx,0),d.w-60), y=Math.min(Math.max(e.clientY-d.sy-d.dy,0),d.h-40); pickPos={x,y}; el.style.left=x+'px'; el.style.top=y+'px'; el.style.right='auto'; });
   window.addEventListener('pointerup',()=>{ d=null; }); }
 let down0=null;
-stage.addEventListener('pointerdown',e=>{ down0=e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu')?null:{x:e.clientX,y:e.clientY,t:Date.now()}; },true);
+stage.addEventListener('pointerdown',e=>{ down0=e.target.closest('.hud,#pick,#addEnd,#addStart,#addMenu,#dimEdit,#dimSvg text.cl')?null:{x:e.clientX,y:e.clientY,t:Date.now()}; },true);
 stage.addEventListener('pointerup',e=>{
   if(down0 && Math.hypot(e.clientX-down0.x,e.clientY-down0.y)<6 && Date.now()-down0.t<600) pickAt(e.clientX,e.clientY);
   down0=null;
@@ -1229,7 +1232,7 @@ function showPick(){
     setFieldLen(sel.seg,sel.k,fieldLen(sel.seg,sel.k)+parseFloat(b.dataset.fl)); sel={kind:'seg',i:sel.seg}; showPick(); drawSel();
   });
   el.addEventListener('click',e=>{
-    const id=e.target.id; if(!sel||sel.kind!=='slat'||!/^pkSlat(Field|Alt|Reset|Seg)$/.test(id)) return;
+    const id=e.target.id; if(!sel||sel.kind!=='slat'||!/^(pkSlat(Field|Alt|Reset|Seg)|pkFieldDel)$/.test(id)) return;
     if(id==='pkFieldDel'){
       const sg=state.segs[sel.seg]; if(!sg) return; const k=sel.k;
       if(sg.type==='fence'&&fieldXs(sg).length>2){
@@ -1273,33 +1276,62 @@ function updateDims(){
   const W=stage.clientWidth, H=stage.clientHeight; let o='';
   const P=(x,z)=>{ _v.set(x,0.02,z).project(camera); return [(_v.x*0.5+0.5)*W,(-_v.y*0.5+0.5)*H]; };
   const f=n=>Math.round(n*1000)+' mm';
-  const dim=(ax,az,bx,bz,ox,oz,label,cls)=>{
+  const dim=(ax,az,bx,bz,ox,oz,label,cls,act)=>{
     const [a0,a1]=P(ax,az), [b0,b1]=P(bx,bz), [c0,c1]=P(ax+ox,az+oz), [d0,d1]=P(bx+ox,bz+oz);
     const big=cls!=='f';
     if(big) o+=`<line class="ext" x1="${a0}" y1="${a1}" x2="${c0}" y2="${c1}"/><line class="ext" x1="${b0}" y1="${b1}" x2="${d0}" y2="${d1}"/>`;
     o+=`<line class="${big?'':'fl'}" x1="${c0}" y1="${c1}" x2="${d0}" y2="${d1}"/>`;
     const tk=(x,y,qx,qy)=>{ const dx=d0-c0, dy=d1-c1, l=Math.hypot(dx,dy)||1, nx=-dy/l*4, ny=dx/l*4; return `<line class="${big?'':'fl'}" x1="${x-nx}" y1="${y-ny}" x2="${x+nx}" y2="${y+ny}"/>`; };
     o+=tk(c0,c1)+tk(d0,d1);
-    o+=`<text class="${cls||''}" x="${(c0+d0)/2}" y="${(c1+d1)/2-4}" text-anchor="middle">${label}</text>`;
+    o+=`<text class="${cls||''}${act?' cl':''}"${act?` data-act='${JSON.stringify(act)}'`:''} x="${(c0+d0)/2}" y="${(c1+d1)/2-4}" text-anchor="middle">${label}</text>`;
   };
   lastLayout.arr.forEach(sp=>{
     const s=sp.s, c=Math.cos(sp.phi), sn=Math.sin(sp.phi);
     const ax=sp.px, az=sp.pz, bx=sp.px+c*sp.len, bz=sp.pz-sn*sp.len;
     const ox=sn*0.9, oz=c*0.9;          // odsadenie na vonkajšiu stranu (lokálne +z)
     const nm=s.type==='fence'?'':(s.type==='wicket'?'bránka ':'brána ');
-    dim(ax,az,bx,bz,ox,oz,(s.type==='slide'&&(s.wall||0)>0?'celkom ':nm)+f(sp.len));
+    dim(ax,az,bx,bz,ox,oz,(s.type==='slide'&&(s.wall||0)>0?'celkom ':nm)+f(sp.len),'',{t:'len',i:sp.i});
     if(s.type==='slide'&&(s.wall||0)>0){ const W=Math.min(s.wall,sp.len-0.5), xo=s.dir>0?[0,sp.len-W,sp.len]:[0,W,sp.len];
-      const q=(a,b,l)=>dim(sp.px+c*a,sp.pz-sn*a,sp.px+c*b,sp.pz-sn*b,sn*0.4,c*0.4,l,'f');
-      if(s.dir>0){ q(0,sp.len-W,'otvor '+f(sp.len-W)); q(sp.len-W,sp.len,'múr '+f(W)); } else { q(0,W,'múr '+f(W)); q(W,sp.len,'otvor '+f(sp.len-W)); } }
+      const q=(a,b,l,t)=>dim(sp.px+c*a,sp.pz-sn*a,sp.px+c*b,sp.pz-sn*b,sn*0.4,c*0.4,l,'f',{t,i:sp.i});
+      if(s.dir>0){ q(0,sp.len-W,'otvor '+f(sp.len-W),'open'); q(sp.len-W,sp.len,'múr '+f(W),'wall'); } else { q(0,W,'múr '+f(W),'wall'); q(W,sp.len,'otvor '+f(sp.len-W),'open'); } }
     if(s.type==='fence'){
       const xs=sp.xs||fieldXs(s);
       if(xs.length>2) for(let k=0;k<xs.length-1;k++){
-        dim(sp.px+c*xs[k],sp.pz-sn*xs[k],sp.px+c*xs[k+1],sp.pz-sn*xs[k+1],sn*0.4,c*0.4,f(xs[k+1]-xs[k]),'f');
+        dim(sp.px+c*xs[k],sp.pz-sn*xs[k],sp.px+c*xs[k+1],sp.pz-sn*xs[k+1],sn*0.4,c*0.4,f(xs[k+1]-xs[k]),'f',{t:'field',i:sp.i,k});
       }
     }
   });
-  dimSvg.innerHTML=o; dimSvg.style.display='block';
+  if(o!==dimSvg._o){ dimSvg.innerHTML=o; dimSvg._o=o; } dimSvg.style.display='block';
 }
+/* úprava rozmeru kliknutím na kótu */
+const dimEdit=document.createElement('div'); dimEdit.id='dimEdit'; stage.appendChild(dimEdit);
+dimEdit.style.display='none';
+function closeDimEdit(){ dimEdit.style.display='none'; }
+function applyDimEdit(act,mm){
+  const s=state.segs[act.i]; if(!s||!(mm>0)) return; const v=mm/1000;
+  if(act.t==='field'){ setFieldLen(act.i,act.k,v); sel=null; showPick(); return; }
+  if(s.type==='slide'&&(act.t==='len'||act.t==='open'||act.t==='wall')){ if(!setSlide(s,act.t,v)) return; }
+  else if(act.t==='len'){ const T=SEG_TYPES[s.type]; s.len=Math.round(Math.min(Math.max(v,T.min),T.max)*100)/100; }
+  structural(); fitCam();
+}
+dimSvg.addEventListener('click',e=>{
+  const t=e.target.closest&&e.target.closest('text.cl'); if(!t) return;
+  const act=JSON.parse(t.getAttribute('data-act')), s=state.segs[act.i]; if(!s) return;
+  let cur, name;
+  if(act.t==='field'){ cur=fieldLen(act.i,act.k); name='Dĺžka poľa'; }
+  else if(act.t==='open'){ cur=gOpen(s); name='Dĺžka otvoru'; }
+  else if(act.t==='wall'){ cur=s.wall||0; name='Dĺžka múru'; }
+  else { cur=s.len; name=s.type==='slide'?'Celková dĺžka brány':s.type==='fence'?'Dĺžka plotu':'Dĺžka prvku'; }
+  dimEdit.innerHTML=`<b style="flex:1 0 100%">${name} (mm)</b><input type="number" inputmode="numeric" step="10" min="0" value="${Math.round(cur*1000)}"><button class="primary" data-ok>OK</button><button data-no>Zrušiť</button>`;
+  dimEdit.style.display='flex';
+  const r=stage.getBoundingClientRect(), tr=t.getBoundingClientRect();
+  dimEdit.style.left=Math.min(Math.max(tr.left-r.left-60,6),Math.max(6,r.width-250))+'px';
+  dimEdit.style.top=Math.min(Math.max(tr.top-r.top-70,6),Math.max(6,r.height-110))+'px';
+  const inp=dimEdit.querySelector('input'); inp.focus(); inp.select();
+  const ok=()=>{ applyDimEdit(act,parseFloat(inp.value)); closeDimEdit(); };
+  dimEdit.querySelector('[data-ok]').onclick=ok; dimEdit.querySelector('[data-no]').onclick=closeDimEdit;
+  inp.onkeydown=ev=>{ if(ev.key==='Enter') ok(); else if(ev.key==='Escape') closeDimEdit(); };
+});
 function updateAddEnd(){
   if(!lastLayout||!lastLayout.arr||!lastLayout.arr.length){ addEnd.style.display='none'; addStart.style.display='none'; return; }
   const sp=lastLayout.arr[lastLayout.arr.length-1];
@@ -1399,7 +1431,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.3';
+const APP_VERSION='4.4';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
