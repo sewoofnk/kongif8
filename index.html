@@ -1475,7 +1475,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='6.0';
+const APP_VERSION='6.1';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
@@ -2473,7 +2473,7 @@ function goStep(n){
   curStep=Math.max(1,Math.min(4,n));
   document.body.dataset.step=curStep; $('app').dataset.step=curStep;
   renderSteps();
-  $('fNext').textContent = curStep===4 ? 'VYTVORIŤ DOPYT' : 'ĎALŠÍ KROK';
+  $('fNext').textContent = curStep===4 ? 'VYTVORIŤ DOPYT' : 'ĎALŠÍ KROK: '+STEP_NAMES[curStep].toUpperCase();
   $('fBack').style.visibility = curStep>1 ? 'visible':'hidden';
   const pb=document.querySelector('.pbody'); if(pb) pb.scrollTop=0; window.scrollTo(0,0);
   if(curStep===2) $('topView').click(); else if(curStep===3) $('resetView').click();
