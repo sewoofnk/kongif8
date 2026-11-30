@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konfigurátor hliníkových plotov a brán</title>
+<style>
+  :root{
+    --bg:#f3f5f7; --card:#fff; --ink:#1d2630; --mut:#5c6b7a; --line:#dde3e9; --acc:#1f6f5c; --acc2:#e9f4f1;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:14px 18px;background:#1d2630;color:#fff;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px;font-weight:650}
+  header span{color:#9fb0c0;font-size:13px}
+  .app{display:grid;grid-template-columns:minmax(330px,430px) 1fr;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+  .panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+  .card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+  .view{position:sticky;top:14px;align-self:start;min-width:0}
+  #stage{position:relative;height:calc(100vh - 110px);min-height:420px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#dfe9f2;touch-action:none}
+  #stage canvas{display:block;width:100%;height:100%}
+  .hud{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
+  .hud button{background:rgba(255,255,255,.92)}
+  .hint{position:absolute;right:10px;top:10px;font-size:12px;color:#44586b;background:rgba(255,255,255,.8);padding:4px 8px;border-radius:8px}
+  label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  select,input[type=number]{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 11px;border-radius:8px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .sw{display:flex;gap:8px;flex-wrap:wrap}
+  .sw button{display:flex;align-items:center;gap:7px;padding:6px 10px;font-size:13px}
+  .sw i{display:block;width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+  .sw button.on{background:var(--acc2);border-color:var(--acc)}
+  .seg{border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px;background:#fbfcfd}
+  .seg .top{display:flex;gap:6px;align-items:center;margin-bottom:7px}
+  .seg .top b{width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+  .seg .top select{flex:1}
+  .seg .top button{padding:5px 8px}
+  .seg .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+  .chk{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--ink);margin:0}
+  .warn{background:#fff6e5;border:1px solid #f0d8a0;color:#7a5600;border-radius:8px;padding:7px 10px;font-size:13px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:12px}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  a{color:var(--acc)}
+  .tot{display:flex;justify-content:space-between;padding:6px 4px;font-size:15px}
+  .tot.big{font-size:19px;font-weight:700;border-top:2px solid var(--ink);margin-top:4px;padding-top:9px}
+  .note{font-size:12.5px;color:var(--mut);margin-top:10px}
+  @media(max-width:860px){
+    .app{grid-template-columns:1fr;padding:10px}
+    .view{position:static;order:-1}
+    #stage{height:58vh;min-height:320px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Konfigurátor hliníkových plotov a brán</h1>
+  <span>komponenty podľa sortimentu umakov.sk · 3D náhľad</span>
+</header>
+
+<div class="app">
+  <div class="panel">
+    <div class="card">
+      <h2>1. Základné parametre</h2>
+      <div class="row">
+        <div>
+          <label for="height">Základná výška: <b id="hv"></b></label>
+          <input id="height" type="range" min="0.8" max="2.2" step="0.05" value="1.5">
+        </div>
+        <div>
+          <label for="post">Stĺpik (mm)</label>
+          <select id="post">
+            <option value="50x60">50 × 60 (len do výšky 1,0 m)</option>
+            <option value="60x60">60 × 60</option>
+            <option value="70x70" selected>70 × 70</option>
+            <option value="80x80">80 × 80</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label for="model">Systém výplne</label>
+        <select id="model">
+          <option value="20">Model 20 – lamelový systém</option>
+          <option value="40">Model 40 – žalúziový systém</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label for="orient">Orientácia lamiel</label>
+          <select id="orient">
+            <option value="h">Horizontálna</option>
+            <option value="v">Vertikálna</option>
+          </select>
+        </div>
+        <div id="solidWrap">
+          <label>Výplň</label>
+          <label class="chk" style="padding:8px 0"><input type="checkbox" id="solid"> plná (bez medzier)</label>
+        </div>
+        <div id="tiltWrap" hidden>
+          <label for="tilt">Sklon lamiel: <b id="tv"></b></label>
+          <input id="tilt" type="range" min="20" max="80" step="5" value="45">
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label for="gap"><span id="gapLabel">Medzera medzi lamelami</span> (mm)</label>
+        <div style="display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center">
+          <input id="gap" type="range" min="5" max="100" step="1" value="20">
+          <input id="gapNum" type="number" min="5" max="100" step="1" value="20">
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label>Farba</label>
+        <div class="sw" id="colors"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Skladba oplotenia (zľava doprava)</h2>
+      <div id="segs"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="addFence">+ Plot</button>
+        <button id="addWicket">+ Bránka</button>
+        <button id="addGate">+ Brána</button>
+      </div>
+      <div id="warns"></div>
+      <div class="note">Dĺžky sú vzdialenosti medzi osami stĺpikov. Plot sa automaticky delí na polia po max. 2 m.</div>
+    </div>
+
+    <div class="card">
+      <h2>3. Cenová kalkulácia</h2>
+      <div id="bom"></div>
+      <div class="note">
+        Ceny sú <b>orientačné</b> a slúžia na odhad – pevné údaje z umakov.sk (napr. plot 0,9×2 m 162,15 €, posuvná brána 6×2,045 m 1 439,04 €, krycia lišta 6 m 8,34 € bez DPH) sú prepočítané na metre. Presné ceny upravíte v objekte <code>CATALOG</code> v kóde stránky, odkazy vedú na vyhľadávanie na umakov.sk.
+      </div>
+    </div>
+
+    <div class="card" style="border-color:var(--acc)">
+      <h2>4. Presný súpis – čo objednať</h2>
+      <div id="order"></div>
+      <div style="margin-top:10px"><button class="primary" id="copy">Skopírovať súpis</button> <span id="copied" class="note"></span></div>
+    </div>
+  </div>
+
+  <div class="view">
+    <div id="stage">
+      <div class="hint">ťahaj = otáčanie · koliesko / štipnutie = zoom</div>
+      <div class="hud">
+        <button class="primary" id="toggleOpen">Otvoriť brány</button>
+        <button id="resetView">Pôvodný pohľad</button>
+        <button id="topView">Z hora</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ================= KATALÓG (orientačné ceny v € bez DPH – upravte podľa umakov.sk) ================= */
+const CATALOG = {
+  vat: 0.23,
+  postPerM: {'50x60': 9.5, '60x60': 11, '70x70': 15, '80x80': 19.5}, // € / bm stĺpika
+  postCap: 2.5,            // krytka stĺpika, ks
+  slatBar6m: 26,           // výplňová lamela 20x100, tyč 6 m
+  adapterBar6m: 24,        // adaptér pre výplň, tyč 6 m
+  coverStrip6m: 8.34,      // krycia lišta, 6 m (cena z umakov.sk)
+  slidePerM: 1439.04/6,    // posuvná brána: € za 1 m šírky pri výške 2,045 m (set 6×2,045 m)
+  slideRefH: 2.045,
+  swingPerM: 150,          // krídlová brána: € za 1 m šírky pri výške 1,8 m (odhad)
+  swingRefH: 1.8,
+  wicketPerM: 320,         // bránka: € za 1 m šírky pri výške 1,85 m (odhad)
+  wicketRefH: 1.85,
+  lockSet: 38,             // zámok + kľučky k bránke (odhad)
+  motorSlide: 480,         // pohon posuvnej brány (odhad)
+  motorSwing: 520,         // pohon krídlovej brány – set 2 ks (odhad)
+  decorFactor: 1.35,       // príplatok za drevodekor na lamelách
+  louvreBar6m: 36,         // žalúziová lamela model 40, tyč 6 m (odhad)
+  adapter40Bar6m: 32,      // adaptér model 40, tyč 6 m (odhad)
+  anchor: 3.2,             // kotva M10 do betónu, ks (odhad)
+  louvreGateFactor: 1.15   // príplatok k cene brán/bránok so žalúziovou výplňou (odhad)
+};
+const COLORS = [
+  {id:'antracit', name:'Antracit RAL 7016', hex:'#383e42'},
+  {id:'cierna',   name:'Čierna RAL 9005',   hex:'#14161a'},
+  {id:'hneda',    name:'Hnedá RAL 8017',    hex:'#45322e'},
+  {id:'siva',     name:'Sivá RAL 9006',     hex:'#a1a1a0'},
+  {id:'natural',  name:'Natural',           hex:'#c3c7cb'},
+  {id:'dub',      name:'Zlatý dub (dekor)', hex:'#b27a3c', decor:true}
+];
+const SEG_TYPES = {
+  fence:  {name:'Plot',               min:0.5, max:30,  def:3},
+  wicket: {name:'Bránka',             min:0.8, max:1.5, def:1.0},
+  slide:  {name:'Brána posuvná',      min:2.5, max:6,   def:4},
+  swing:  {name:'Brána dvojkrídlová', min:2.5, max:6,   def:4}
+};
+
+/* ================= STAV ================= */
+const state = {
+  height:1.5, post:'70x70', model:'20', orient:'h', solid:false, gap20:20, gap40:80, tilt:45, color:'antracit', open:false,
+  segs:[
+    {type:'fence', len:4},
+    {type:'wicket', len:1.0, hinge:'L'},
+    {type:'fence', len:3},
+    {type:'slide', len:4, dir:1, motor:true}
+  ]
+};
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('sk-SK',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt1 = n => n.toLocaleString('sk-SK',{minimumFractionDigits:1,maximumFractionDigits:2});
+
+/* ================= 3D ================= */
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, stage.firstChild);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#dfe9f2');
+scene.fog = new THREE.Fog('#dfe9f2', 40, 120);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
+scene.add(new THREE.HemisphereLight('#ffffff','#8a9a88',0.75));
+const sun = new THREE.DirectionalLight('#ffffff',0.9);
+sun.position.set(6,12,9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+scene.add(sun); scene.add(sun.target);
+
+const world = new THREE.Group(); scene.add(world);
+const unit = new THREE.BoxGeometry(1,1,1);
+
+/* ===== okolie: trávnik, chodník, cesta, dom, stromy ===== */
+const envMat = (c,r=1)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+function flat(x,z,w,d,color,y){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),envMat(color));
+  m.rotation.x=-Math.PI/2; m.position.set(x,y,z); m.receiveShadow=true; scene.add(m); return m;
+}
+const ground = flat(0,0,300,300,'#7fa66b',0);
+flat(0,1.1,300,1.8,'#c4c2bc',0.004);               // chodník
+(function(){ const c=new THREE.Mesh(unit,envMat('#a9a9a6')); c.scale.set(300,0.12,0.15); c.position.set(0,0.06,2.075); c.receiveShadow=true; scene.add(c); })();
+flat(0,5.9,300,7.5,'#44474c',0.003);                // cesta
+for(let x=-60;x<60;x+=4) flat(x,5.9,2,0.14,'#e8e8e0',0.006);
+(function buildHouse(){
+  const g=new THREE.Group();
+  const wall=envMat('#e8e1d3'), roofM=envMat('#6b4a3f',.8), trim=envMat('#f3f3ef');
+  const glass=new THREE.MeshStandardMaterial({color:'#6f8aa3',roughness:.15,metalness:.4});
+  const W=11, D=8, Hh=5.2, zf=-7.5, zc=zf-D/2, R=2.3;
+  const b=(x0,y0,z0,w,h,d,mat,sh=true)=>{const m=new THREE.Mesh(unit,mat);m.scale.set(w,h,d);m.position.set(x0+w/2,y0+h/2,z0+d/2);m.castShadow=sh;m.receiveShadow=true;g.add(m);return m;};
+  b(-W/2,0,zf-D,W,Hh,D,wall);
+  b(-W/2-0.03,0,zf-D-0.03,W+0.06,0.4,D+0.06,envMat('#8c8579'));
+  // strecha
+  const ov=0.5, half=D/2+ov, L=Math.hypot(half,R), a=Math.atan2(R,half);
+  [[1,zc+half/2],[-1,zc-half/2]].forEach(([sg,zz])=>{
+    const m=new THREE.Mesh(unit,roofM); m.scale.set(W+1,0.18,L);
+    m.position.set(0,Hh+R/2+0.05,zz); m.rotation.x=sg*a; m.castShadow=true; m.receiveShadow=true; g.add(m);
+  });
+  const sh=new THREE.Shape(); sh.moveTo(-D/2,0); sh.lineTo(D/2,0); sh.lineTo(0,R); sh.closePath();
+  [-1,1].forEach(sg=>{
+    const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:'#e8e1d3',roughness:1,side:THREE.DoubleSide}));
+    m.position.set(sg*W/2,Hh,zc); m.rotation.y=Math.PI/2; g.add(m);
+  });
+  // okná, dvere, garáž
+  const win=(x,y,w=1.3,h=1.4)=>{ b(x-0.07,y-0.07,zf,w+0.14,h+0.14,0.05,trim); b(x,y,zf,w,h,0.08,glass); b(x+w/2-0.02,y,zf,0.04,h,0.09,trim); };
+  win(-0.4,1.2,1.5,1.3); win(4.0,1.2,1.2,1.3);
+  [-4.6,-1.6,1.4,4.0].forEach(x=>win(x,3.2,1.2,1.4));
+  b(2.2,0,zf,1.1,2.2,0.07,envMat('#4a3426'));
+  b(-5.0,0,zf,3.4,2.3,0.07,envMat('#cfcfca'));
+  for(let i=1;i<5;i++) b(-5.0,i*0.46,zf,3.4,0.02,0.09,envMat('#9a9a96'),false);
+  b(1.95,0,zf,1.6,0.16,0.9,envMat('#b9b6ae'));
+  b(2.6,Hh+0.6,zc-0.2,0.7,2.8,0.7,envMat('#8d5a48'));
+  scene.add(g);
+})();
+function tree(x,z,s){
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(0.14*s,0.2*s,2.2*s,8),envMat('#5b4330'));
+  t.position.set(x,1.1*s,z); t.castShadow=true; scene.add(t);
+  const f=new THREE.Mesh(new THREE.SphereGeometry(1.5*s,14,12),envMat('#3f7a3a'));
+  f.position.set(x,3.2*s,z); f.castShadow=true; scene.add(f);
+}
+function bush(x,z,r){ const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),envMat('#4b8742')); m.position.set(x,r*0.8,z); m.scale.y=0.8; m.castShadow=true; scene.add(m); }
+tree(-9,-6,1.1); tree(9.5,-10,1.3); tree(-10,-13,0.9); tree(7.5,-3.5,0.8);
+[-5.2,-3.9,-0.8,0.5,1.9,5.1].forEach((x,i)=>bush(x,-6.7,0.45+(i%2)*0.12));
+let animators = [];
+let openAmt = 0;
+let stats = null;
+
+function mkMat(hex, o={}){ return new THREE.MeshStandardMaterial(Object.assign({color:hex,roughness:.55,metalness:.3},o)); }
+function box(parent, x0,y0,z0, w,h,d, mat, shadow=true){
+  const m = new THREE.Mesh(unit, mat);
+  m.scale.set(w,h,d);
+  m.position.set(x0+w/2, y0+h/2, z0+d/2);
+  m.castShadow = shadow; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+const SLAT_T = 0.02, SLAT = 0.1, BLADE_W = 0.1, BLADE_T = 0.015;
+let curPieces = null;   // sem fillRect zapisuje dĺžky nastrihaných lamiel
+
+/* Výplň v obdĺžniku (x0..x0+w, y0..y0+h); vráti meter lamiel */
+function fillRect(parent, x0,y0,w,h, mat){
+  const horiz = state.orient==='h';
+  if(state.model==='40'){            // Model 40 – žalúzie
+    const a = state.tilt*Math.PI/180, p = state.gap40/1000;
+    const along = horiz ? h : w;
+    const n = Math.max(1, Math.round(along/p)), pitch = along/n;
+    for(let i=0;i<n;i++){
+      const m = new THREE.Mesh(unit, mat);
+      if(horiz){
+        m.scale.set(w, BLADE_T, BLADE_W);
+        m.position.set(x0+w/2, y0+pitch*(i+0.5), 0);
+        m.rotation.x = a;
+      } else {
+        m.scale.set(BLADE_T, h, BLADE_W);
+        m.position.set(x0+pitch*(i+0.5), y0+h/2, 0);
+        m.rotation.y = a;
+      }
+      m.castShadow = true; m.receiveShadow = true; parent.add(m);
+      if(curPieces) curPieces.push(horiz?w:h);
+    }
+    return n*(horiz?w:h);
+  }
+  const gap = state.solid ? 0.003 : state.gap20/1000;   // Model 20 – lamely
+  let meters = 0;
+  if(horiz){
+    const n = Math.max(1, Math.floor((h+gap)/(SLAT+gap)));
+    const pitch = (h+gap)/n, sh = pitch-gap;
+    for(let i=0;i<n;i++) box(parent, x0,y0+i*pitch,-SLAT_T/2, w,sh,SLAT_T, mat);
+    if(curPieces) for(let i=0;i<n;i++) curPieces.push(w);
+    meters = n*w;
+  } else {
+    const n = Math.max(1, Math.floor((w+gap)/(SLAT+gap)));
+    const pitch = (w+gap)/n, sw = pitch-gap;
+    for(let i=0;i<n;i++) box(parent, x0+i*pitch,y0,-SLAT_T/2, sw,h,SLAT_T, mat);
+    if(curPieces) for(let i=0;i<n;i++) curPieces.push(h);
+    meters = n*h;
+  }
+  return meters;
+}
+/* Krídlo brány/bránky: počiatok vľavo dole, ľavý okraj x=0 */
+function makeLeaf(w,h,mat,fillMat){
+  const g = new THREE.Group(), f = 0.04;
+  box(g, 0,0,-0.02, f,h,0.04, mat);
+  box(g, w-f,0,-0.02, f,h,0.04, mat);
+  box(g, f,0,-0.02, w-2*f,f,0.04, mat);
+  box(g, f,h-f,-0.02, w-2*f,f,0.04, mat);
+  fillRect(g, f,f,w-2*f,h-2*f, fillMat);
+  return g;
+}
+
+function segH(s){ return s.hSame===false && s.h>0 ? s.h : state.height; }
+function build(){
+  while(world.children.length) world.remove(world.children[0]);
+  animators = [];
+  const col = COLORS.find(c=>c.id===state.color);
+  const frameMat = mkMat(col.decor ? '#3a3d40' : col.hex);
+  const fillMat  = mkMat(col.hex, col.decor?{metalness:.05,roughness:.8}:{});
+  const postMat = mkMat(col.decor ? '#3a3d40' : col.hex);
+
+  const total = state.segs.reduce((s,g)=>s+g.len,0);
+  const X0 = -total/2;
+  stats = {posts:0, postList:[], upgraded:0, slatPieces:[], adapterPieces:[], slatM:0, adapterM:0, wicket:[], slide:[], swing:[], fenceM:0, sections:0};
+
+  // stĺpiky: na hranici prvkov platí vyššia z dvoch výšok
+  const posts=[], spans=[]; let cur=X0;
+  state.segs.forEach((s,i)=>{
+    const a=cur, b=cur+s.len, h=segH(s);
+    posts.push({x:a, h: i>0 ? Math.max(h,segH(state.segs[i-1])) : h});
+    if(s.type==='fence'){
+      const n=Math.max(1,Math.ceil(s.len/2));
+      for(let k=1;k<n;k++) posts.push({x:a+s.len*k/n, h});
+    }
+    spans.push({s,a,b,h}); cur=b;
+  });
+  if(state.segs.length) posts.push({x:cur, h:segH(state.segs[state.segs.length-1])});
+  posts.forEach(p=>{
+    p.size = (state.post==='50x60' && p.h>1.0+1e-9) ? '70x70' : state.post;   // 50x60 len do 1,0 m
+    if(p.size!==state.post) stats.upgraded++;
+  });
+  const dims = sz=>sz.split('x').map(v=>+v/1000);
+  const pa = Math.max(0.06,...posts.map(p=>dims(p.size)[0]));
+  const pb = Math.max(0.06,...posts.map(p=>dims(p.size)[1]));
+  posts.forEach(p=>{
+    const [qa,qb]=dims(p.size);
+    box(world, p.x-qa/2,0,-qb/2, qa,p.h,qb, postMat);
+    box(world, p.x-qa/2-0.005,p.h,-qb/2-0.005, qa+0.01,0.02,qb+0.01, postMat);
+    stats.posts++; stats.postList.push({size:p.size,len:p.h+0.5});
+  });
+
+  // spevnené plochy (príjazd / chodník k domu)
+  const pave=(x,z,w,d,c)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),envMat(c)); m.rotation.x=-Math.PI/2; m.position.set(x,0.008,z); m.receiveShadow=true; world.add(m); };
+  spans.forEach(({s,a,b})=>{
+    const cx=(a+b)/2;
+    if(s.type==='slide'||s.type==='swing') pave(cx,-3.75,Math.max(1,s.len-0.3),7.5,'#9c9c97');
+    if(s.type==='wicket'){ pave(cx,-3.5,1.1,7,'#b3ab9d'); pave((cx+2.75)/2,-6.75,Math.abs(cx-2.75)+1.1,1.5,'#b3ab9d'); }
+  });
+
+  const clear = 0.05;
+  spans.forEach(({s,a,b,h:H})=>{
+    const x0=a+pa/2, x1=b-pa/2;
+    if(s.type==='fence'){
+      const n=Math.max(1,Math.ceil(s.len/2));
+      for(let k=0;k<n;k++){
+        const sa=a+s.len*k/n+pa/2, sb=a+s.len*(k+1)/n-pa/2;
+        const w=sb-sa;
+        if(state.orient==='v'){
+          box(world, sa,clear,-0.02, w,0.03,0.04, frameMat);
+          box(world, sa,H-0.05,-0.02, w,0.03,0.04, frameMat);
+          curPieces=stats.slatPieces; stats.slatM += fillRect(world, sa,clear+0.03,w,H-clear-0.08,fillMat);
+        } else {
+          curPieces=stats.slatPieces; stats.slatM += fillRect(world, sa,clear,w,H-clear-0.03,fillMat);
+        }
+        box(world, sa,clear,-0.03, 0.025,H-clear-0.03,0.06, frameMat, false);
+        box(world, sb-0.025,clear,-0.03, 0.025,H-clear-0.03,0.06, frameMat, false);
+        stats.adapterM += 2*(H-clear); stats.adapterPieces.push(H-clear,H-clear); curPieces=null;
+        stats.sections++;
+      }
+      stats.fenceM += s.len;
+    }
+    else if(s.type==='wicket'){
+      const w=x1-x0-0.02, h=H-clear-0.02;
+      const leaf=makeLeaf(w,h,frameMat,fillMat);
+      const pivot=new THREE.Group();
+      pivot.position.y=clear;
+      if(s.hinge==='R'){ pivot.position.x=x1-0.01; leaf.position.x=-w; }
+      else { pivot.position.x=x0+0.01; }
+      pivot.add(leaf);
+      const hx = s.hinge==='R' ? -w+0.07 : w-0.07;
+      box(leaf, hx-0.02,h*0.48,0.02, 0.04,0.14,0.03, mkMat('#c9ccd0'));
+      world.add(pivot);
+      const sign = s.hinge==='R' ? -1 : 1;
+      animators.push(o=>{ pivot.rotation.y = sign*o*Math.PI*0.45; });
+      stats.wicket.push(s);
+    }
+    else if(s.type==='swing'){
+      const half=(x1-x0-0.03)/2, h=H-clear-0.02;
+      const L=new THREE.Group(), R=new THREE.Group();
+      L.position.set(x0+0.01,clear,0); R.position.set(x1-0.01,clear,0);
+      const lf=makeLeaf(half,h,frameMat,fillMat); L.add(lf);
+      const rf=makeLeaf(half,h,frameMat,fillMat); rf.position.x=-half; R.add(rf);
+      world.add(L); world.add(R);
+      animators.push(o=>{ L.rotation.y=o*Math.PI*0.48; R.rotation.y=-o*Math.PI*0.48; });
+      stats.swing.push(s);
+    }
+    else if(s.type==='slide'){
+      const w=x1-x0-0.02, h=H-clear-0.04;
+      const leaf=makeLeaf(w,h,frameMat,fillMat);
+      const g=new THREE.Group();
+      g.position.set(x0+0.01,clear+0.02,-(pb/2+0.045));
+      g.add(leaf);
+      const trackLen = w*2;
+      box(world, s.dir>0 ? x0 : x1-trackLen, 0,-(pb/2+0.07), trackLen,0.025,0.05, mkMat('#555a60'));
+      world.add(g);
+      const dir=s.dir>0?1:-1;
+      animators.push(o=>{ g.position.x = x0+0.01 + dir*o*(w+0.02); });
+      stats.slide.push(s);
+    }
+  });
+
+  const Hmax = Math.max(...state.segs.map(segH), 1);
+  const R=Math.max(total/2+6,16);
+  sun.shadow.camera.left=-R; sun.shadow.camera.right=R; sun.shadow.camera.top=R; sun.shadow.camera.bottom=-R;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(0,0,-4);
+  cam.target.set(0,Hmax*0.45,0);
+  applyAnim();
+}
+function applyAnim(){ animators.forEach(f=>f(openAmt)); }
+
+/* ================= Orbit ovládanie ================= */
+const cam = {theta:0.55, phi:1.3, r:10, target:new THREE.Vector3(0,0.7,0)};
+function fitCam(){
+  const total = state.segs.reduce((s,g)=>s+g.len,0);
+  cam.r = Math.max(7, total*0.95+3.5);
+}
+function updateCam(){
+  cam.phi = Math.min(Math.max(cam.phi,0.08),1.52);
+  cam.r = Math.min(Math.max(cam.r,2),80);
+  camera.position.set(
+    cam.target.x + cam.r*Math.sin(cam.phi)*Math.sin(cam.theta),
+    cam.target.y + cam.r*Math.cos(cam.phi),
+    cam.target.z + cam.r*Math.sin(cam.phi)*Math.cos(cam.theta));
+  camera.lookAt(cam.target);
+}
+const ptrs = new Map(); let pinch0=0;
+stage.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.hud')) return;
+  stage.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); }
+});
+stage.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId); if(!p) return;
+  const dx=e.clientX-p.x, dy=e.clientY-p.y;
+  p.x=e.clientX; p.y=e.clientY;
+  if(ptrs.size===1){ cam.theta-=dx*0.006; cam.phi-=dy*0.006; }
+  else if(ptrs.size===2){
+    const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinch0>0) cam.r*=pinch0/d; pinch0=d;
+  }
+});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>stage.addEventListener(ev,e=>{ptrs.delete(e.pointerId);pinch0=0;}));
+stage.addEventListener('wheel',e=>{e.preventDefault();cam.r*=Math.exp(e.deltaY*0.001);},{passive:false});
+
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+function loop(){
+  const t = state.open?1:0;
+  openAmt += (t-openAmt)*0.08;
+  if(Math.abs(t-openAmt)<0.001) openAmt=t;
+  applyAnim();
+  updateCam();
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+/* ================= Zoznam komponentov ================= */
+function q(term){ return 'https://umakov.sk/search?q='+encodeURIComponent(term); }
+function packBars(pieces, barLen=6, kerf=0.004){
+  const bars=[];
+  pieces.slice().sort((a,b)=>b-a).forEach(p=>{
+    let b=bars.find(x=>x.free>=p+kerf-1e-9);
+    if(!b){ b={free:barLen}; bars.push(b); }
+    b.free-=p+kerf;
+  });
+  return bars.length;
+}
+function groupPieces(arr){
+  const m=new Map();
+  arr.forEach(v=>{ const k=Math.round(v*1000); m.set(k,(m.get(k)||0)+1); });
+  return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
+}
+function computeBOM(){
+  const C=CATALOG, col=COLORS.find(c=>c.id===state.color);
+  const m40=state.model==='40';
+  const lines=[];
+  const push=(name,qty,unit,price,term)=>{ if(qty>0) lines.push({name,qty,unit,price,term}); };
+  const barLabel='tyč 6 m';
+  // stĺpiky podľa rozmeru a dĺžky
+  const pm=new Map();
+  stats.postList.forEach(p=>{ const len=Math.ceil(p.len/0.05-1e-9)*0.05; const k=p.size+'|'+len.toFixed(2); pm.set(k,(pm.get(k)||0)+1); });
+  [...pm.entries()].sort().forEach(([k,n])=>{
+    const [size,len]=k.split('|');
+    push(`Hliníkový stĺpik ${size.replace('x','×')} mm, dĺžka ${fmt(+len)} m (${col.name})`, n,'ks', C.postPerM[size]*(+len), `hliníkový stĺpik ${size}`);
+  });
+  const sm=new Map(); stats.postList.forEach(p=>sm.set(p.size,(sm.get(p.size)||0)+1));
+  [...sm.entries()].sort().forEach(([size,n])=>push(`Krytka stĺpika ${size.replace('x','×')} mm`,n,'ks',C.postCap,`krytka na hliníkový stĺpik ${size}`));
+  push('Kotva M10 do betónu (4 ks na stĺpik)', stats.posts*4,'ks',C.anchor,'nerezová kotva M10');
+  if(stats.slatPieces.length){
+    const k = col.decor?C.decorFactor:1;
+    const nb=packBars(stats.slatPieces), na=packBars(stats.adapterPieces);
+    push(m40?`Žalúziová lamela model 40 (${col.name}), ${barLabel}`:`Hliníková plotová výplň 20×100 (${col.name}), ${barLabel}`,
+      nb,'ks',(m40?C.louvreBar6m:C.slatBar6m)*k, m40?'hliníková žalúziová lamela model 40':'hliníková plotová výplň 20x100');
+    push(m40?`Adaptér model 40 (${col.name}), ${barLabel}`:`Adaptér pre výplne model 20 (${col.name}), ${barLabel}`,
+      na,'ks',m40?C.adapter40Bar6m:C.adapterBar6m, m40?'adaptér model 40':'hliníkový plotový adaptér');
+    push(`Krycia lišta adaptéra (${col.name}), ${barLabel}`, na,'ks',C.coverStrip6m,'krycia lišta adaptér');
+  }
+  const gf=m40?C.louvreGateFactor:1;
+  stats.wicket.forEach(s=>{
+    const H=segH(s);
+    push(`Hliníková bránka ${fmt1(s.len)}×${fmt1(H)} m, ${col.name}`,1,'set',C.wicketPerM*s.len*Math.max(.6,H/C.wicketRefH)*gf,'hliníková jednokrídlová bránka');
+    push(`Zámok + kľučky k bránke`,1,'set',C.lockSet,'zámok brány kľučka');
+  });
+  stats.slide.forEach(s=>{
+    const H=segH(s);
+    push(`Hliníková samonosná posuvná brána ${fmt1(s.len)}×${fmt1(H)} m, ${col.name}`,1,'set',C.slidePerM*s.len*Math.max(.6,H/C.slideRefH)*gf,'hliníková samonosná posuvná brána');
+    if(s.motor) push(`Pohon posuvnej brány (set s ovládačmi)`,1,'set',C.motorSlide,'pohon posuvnej brány');
+  });
+  stats.swing.forEach(s=>{
+    const H=segH(s);
+    push(`Hliníková dvojkrídlová brána ${fmt1(s.len)}×${fmt1(H)} m, ${col.name}`,1,'set',C.swingPerM*s.len*Math.max(.6,H/C.swingRefH)*gf,'hliníková dvojkrídlová brána');
+    if(s.motor) push(`Pohon krídlovej brány (set 2 ks, s ovládačmi)`,1,'set',C.motorSwing,'pohon krídlovej brány');
+  });
+  return lines;
+}
+function renderBOM(){
+  const lines=computeBOM();
+  let sum=0;
+  const rows=lines.map(l=>{
+    const t=l.qty*l.price; sum+=t;
+    return `<tr><td><a href="${q(l.term)}" target="_blank" rel="noopener">${l.name}</a></td><td class="n">${l.qty} ${l.unit}</td><td class="n">${fmt(t)} €</td></tr>`;
+  }).join('');
+  const vat=sum*CATALOG.vat;
+  $('bom').innerHTML = `
+    <table><thead><tr><th>Komponent</th><th class="n">Množ.</th><th class="n">Cena bez DPH</th></tr></thead><tbody>${rows||'<tr><td colspan="3">Pridajte aspoň jeden prvok.</td></tr>'}</tbody></table>
+    <div class="tot"><span>Spolu bez DPH</span><span>${fmt(sum)} €</span></div>
+    <div class="tot"><span>DPH ${Math.round(CATALOG.vat*100)} %</span><span>${fmt(vat)} €</span></div>
+    <div class="tot big"><span>Spolu s DPH</span><span>${fmt(sum+vat)} €</span></div>`;
+
+  // presný súpis + rezný plán
+  const cuts=[];
+  if(stats.slatPieces.length){
+    cuts.push(`Lamely (strihať): ${groupPieces(stats.slatPieces)} → ${packBars(stats.slatPieces)} tyčí po 6 m`);
+    cuts.push(`Adaptéry a krycie lišty (každého): ${groupPieces(stats.adapterPieces)} → ${packBars(stats.adapterPieces)} tyčí po 6 m`);
+  }
+  const orderRows=lines.map(l=>`<tr><td>${l.name}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`).join('');
+  $('order').innerHTML = lines.length ? `
+    <table><thead><tr><th>Položka</th><th class="n">Počet</th></tr></thead><tbody>${orderRows}</tbody></table>
+    ${cuts.length?`<div class="note"><b>Rezný plán</b> (rez 4 mm, výpočet z reálnych rozmerov polí):<br>${cuts.join('<br>')}</div>`:''}
+    <div class="note">Posuvné a krídlové brány a bránky sú v súpise ako hotové sety s uvedenými rozmermi. Stĺpiky sú predĺžené o 0,5 m do základu.</div>`
+    : '<div class="note">Pridajte aspoň jeden prvok.</div>';
+  window.__bomText = 'SÚPIS MATERIÁLU\n' + lines.map(l=>`${l.name} – ${l.qty} ${l.unit}`).join('\n')
+    + (cuts.length?'\n\nREZNÝ PLÁN\n'+cuts.join('\n'):'')
+    + `\n\nOrientačne bez DPH: ${fmt(sum)} €, s DPH: ${fmt(sum+vat)} €`;
+}
+
+/* ================= Upozornenia ================= */
+function renderWarns(){
+  const w=[];
+  state.segs.forEach((s,i)=>{
+    const n=i+1, H=segH(s);
+    if(s.type==='slide') w.push(`Prvok ${n}: samonosná posuvná brána potrebuje popri otvore voľný súvislý plot/priestor dĺžky ≈ ${fmt1(s.len)} m na strane otvárania (${s.dir>0?'vpravo':'vľavo'}) a základ pod koľajnicou.`);
+    if(s.type==='swing' && s.len>5) w.push(`Prvok ${n}: krídla širšie ako 2,5 m sú náročné na závesy a pohon – zvážte posuvnú bránu.`);
+    if(s.type==='wicket' && H>2) w.push(`Prvok ${n}: bránka vyššia ako 2 m – overte nosnosť závesov u predajcu.`);
+  });
+  if(stats.upgraded>0) w.push(`Stĺpik 50×60 je dovolený len do výšky 1,0 m. ${stats.upgraded} stĺpikov vyšších ako 1,0 m má automaticky rozmer 70×70 (pozri súpis).`);
+  const Hmax=Math.max(...state.segs.map(segH),0);
+  if(state.model==='20' && state.solid && Hmax>1.8) w.push('Plná výplň vyššieho plotu zachytáva viac vetra – dimenzujte stĺpiky a základy.');
+  if(state.model==='40'){
+    const a=state.tilt*Math.PI/180, vis=(BLADE_W*Math.sin(a)+BLADE_T*Math.cos(a))*1000;
+    if(state.gap40>vis*1.02) w.push(`Pri sklone ${state.tilt}° a rozostupe ${state.gap40} mm zostávajú medzi žalúziami škáry (lamela zakrýva ≈ ${Math.round(vis)} mm). Pre nepriehľadný plot zmenšite rozostup alebo zväčšite sklon.`);
+  }
+  $('warns').innerHTML = w.map(t=>`<div class="warn">${t}</div>`).join('');
+}
+/* ================= UI: segmenty ================= */
+function renderSegs(){
+  $('segs').innerHTML = state.segs.map((s,i)=>{
+    const T=SEG_TYPES[s.type];
+    const opts = Object.entries(SEG_TYPES).map(([k,v])=>`<option value="${k}" ${k===s.type?'selected':''}>${v.name}</option>`).join('');
+    let extra='';
+    if(s.type==='wicket') extra=`<div><label>Záves</label><select data-i="${i}" data-f="hinge"><option value="L" ${s.hinge!=='R'?'selected':''}>vľavo</option><option value="R" ${s.hinge==='R'?'selected':''}>vpravo</option></select></div>`;
+    if(s.type==='slide') extra=`<div><label>Otváranie</label><select data-i="${i}" data-f="dir"><option value="1" ${s.dir>0?'selected':''}>doprava</option><option value="-1" ${s.dir<0?'selected':''}>doľava</option></select></div>
+      <div><label class="chk"><input type="checkbox" data-i="${i}" data-f="motor" ${s.motor?'checked':''}> s pohonom</label></div>`;
+    if(s.type==='swing') extra=`<div><label class="chk"><input type="checkbox" data-i="${i}" data-f="motor" ${s.motor?'checked':''}> s pohonom</label></div>`;
+    const same=s.hSame!==false;
+    extra+=`<div><label class="chk"><input type="checkbox" data-i="${i}" data-f="hSame" ${same?'checked':''}> základná výška (${fmt1(state.height)} m)</label></div>`;
+    if(!same) extra+=`<div><label>Výška (m)</label><input type="number" data-i="${i}" data-f="h" min="0.5" max="3" step="0.05" value="${s.h}"></div>`;
+    return `<div class="seg">
+      <div class="top"><b>${i+1}</b>
+        <select data-i="${i}" data-f="type">${opts}</select>
+        <button data-act="up" data-i="${i}" title="Posunúť vľavo">↑</button>
+        <button data-act="down" data-i="${i}" title="Posunúť vpravo">↓</button>
+        <button data-act="del" data-i="${i}" title="Odstrániť">✕</button></div>
+      <div class="opts">
+        <div><label>Dĺžka (m)</label><input type="number" data-i="${i}" data-f="len" min="${T.min}" max="${T.max}" step="0.1" value="${s.len}"></div>
+        ${extra}
+      </div></div>`;
+  }).join('');
+}
+function refresh(){ build(); renderBOM(); renderWarns(); }
+function structural(){ renderSegs(); refresh(); }
+
+$('segs').addEventListener('input',e=>{
+  const el=e.target, i=+el.dataset.i, f=el.dataset.f; if(isNaN(i)||!f) return;
+  const s=state.segs[i];
+  if(f==='type') return; // rieši change
+  if(f==='len'){ let v=parseFloat(el.value); if(!(v>0)) return; s.len=Math.min(Math.max(v,SEG_TYPES[s.type].min),SEG_TYPES[s.type].max); refresh(); }
+  else if(f==='motor'){ s.motor=el.checked; refresh(); }
+  else if(f==='h'){ const v=parseFloat(el.value); if(!(v>0)) return; s.h=Math.min(Math.max(v,0.5),3); refresh(); }
+});
+$('segs').addEventListener('change',e=>{
+  const el=e.target, i=+el.dataset.i, f=el.dataset.f; if(isNaN(i)||!f) return;
+  const s=state.segs[i];
+  if(f==='type'){
+    s.type=el.value; s.len=SEG_TYPES[s.type].def;
+    if(s.type==='slide'){s.dir=1;s.motor=true;} if(s.type==='swing') s.motor=true; if(s.type==='wicket') s.hinge='L';
+    structural();
+  } else if(f==='hSame'){ s.hSame=el.checked; if(!s.hSame) s.h=state.height; structural(); }
+  else if(f==='hinge'){ s.hinge=el.value; refresh(); }
+  else if(f==='dir'){ s.dir=+el.value; refresh(); renderSegs(); }
+  else if(f==='len'){ const T=SEG_TYPES[s.type]; s.len=Math.min(Math.max(parseFloat(el.value)||T.def,T.min),T.max); structural(); }
+});
+$('segs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]'); if(!b) return;
+  const i=+b.dataset.i, a=b.dataset.act, S=state.segs;
+  if(a==='del') S.splice(i,1);
+  if(a==='up' && i>0) [S[i-1],S[i]]=[S[i],S[i-1]];
+  if(a==='down' && i<S.length-1) [S[i+1],S[i]]=[S[i],S[i+1]];
+  structural();
+});
+function addSeg(type){
+  const s={type,len:SEG_TYPES[type].def};
+  if(type==='slide'){s.dir=1;s.motor=true;} if(type==='swing') s.motor=true; if(type==='wicket') s.hinge='L';
+  state.segs.push(s); structural(); fitCam();
+}
+$('addFence').onclick=()=>addSeg('fence');
+$('addWicket').onclick=()=>addSeg('wicket');
+$('addGate').onclick=()=>addSeg('slide');
+
+/* ================= UI: parametre ================= */
+function syncLabels(){ $('hv').textContent=fmt1(state.height)+' m'; }
+function gapKey(){ return state.model==='40'?'gap40':'gap20'; }
+function syncGap(){
+  const m40=state.model==='40', r=$('gap'), n=$('gapNum');
+  r.min=n.min=m40?40:5; r.max=n.max=m40?200:100; r.step=m40?5:1;
+  r.value=n.value=state[gapKey()];
+  $('gapLabel').textContent=m40?'Rozostup lamiel (od osi k osi)':'Medzera medzi lamelami';
+  $('tiltWrap').hidden=!m40; $('solidWrap').hidden=m40;
+  r.disabled=n.disabled=(!m40&&state.solid);
+  $('tv').textContent=state.tilt+'°';
+}
+$('height').oninput=e=>{state.height=+e.target.value;syncLabels();renderSegs();refresh();};
+$('post').onchange=e=>{state.post=e.target.value;refresh();};
+$('model').onchange=e=>{state.model=e.target.value;syncGap();refresh();};
+$('orient').onchange=e=>{state.orient=e.target.value;refresh();};
+$('solid').onchange=e=>{state.solid=e.target.checked;syncGap();refresh();};
+$('tilt').oninput=e=>{state.tilt=+e.target.value;$('tv').textContent=state.tilt+'°';renderWarns();refresh();};
+$('gap').oninput=e=>{state[gapKey()]=+e.target.value;$('gapNum').value=e.target.value;refresh();};
+$('gapNum').oninput=e=>{
+  const v=parseFloat(e.target.value); if(!(v>0)) return;
+  const r=$('gap'), c=Math.min(Math.max(v,+r.min),+r.max);
+  state[gapKey()]=c; r.value=c; refresh();
+};
+$('colors').innerHTML=COLORS.map(c=>`<button data-c="${c.id}"><i style="background:${c.hex}"></i>${c.name}</button>`).join('');
+function markColor(){ [...$('colors').children].forEach(b=>b.classList.toggle('on',b.dataset.c===state.color)); }
+$('colors').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.color=b.dataset.c;markColor();refresh();};
+
+$('toggleOpen').onclick=()=>{state.open=!state.open;$('toggleOpen').textContent=state.open?'Zatvoriť brány':'Otvoriť brány';};
+$('resetView').onclick=()=>{cam.theta=0.55;cam.phi=1.3;fitCam();};
+$('topView').onclick=()=>{cam.theta=0;cam.phi=0.08;fitCam();cam.r*=1.1;};
+$('copy').onclick=async()=>{
+  try{ await navigator.clipboard.writeText(window.__bomText); $('copied').textContent='Skopírované.'; }
+  catch(_){ $('copied').textContent='Kopírovanie nie je v tomto okne povolené.'; }
+};
+
+/* ================= Štart ================= */
+syncLabels(); syncGap(); markColor(); renderSegs(); fitCam(); resize(); refresh(); loop();
+</script>
+</body>
+</html>
