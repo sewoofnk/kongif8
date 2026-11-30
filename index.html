@@ -1305,15 +1305,15 @@ function updateDims(){
     const s=sp.s, c=Math.cos(sp.phi), sn=Math.sin(sp.phi);
     const ax=sp.px, az=sp.pz, bx=sp.px+c*sp.len, bz=sp.pz-sn*sp.len;
     const ox=sn*0.9, oz=c*0.9;          // odsadenie na vonkajšiu stranu (lokálne +z)
-    const nm=s.type==='fence'?'':(s.type==='wicket'?'bránka ':'brána ');
-    dim(ax,az,bx,bz,ox,oz,(s.type==='slide'&&(s.wall||0)>0?'celkom ':nm)+f(sp.len),'',{t:'len',i:sp.i});
+    const nm=s.type==='fence'?'plot ':(s.type==='wicket'?'bránka ':'brána ');
+    dim(ax,az,bx,bz,ox,oz,`prvok ${sp.i+1} · `+(s.type==='slide'&&(s.wall||0)>0?'brána celkom ':nm)+f(sp.len),'',{t:'len',i:sp.i});
     if(s.type==='slide'&&(s.wall||0)>0){ const W=Math.min(s.wall,sp.len-0.5), xo=s.dir>0?[0,sp.len-W,sp.len]:[0,W,sp.len];
       const q=(a,b,l,t)=>dim(sp.px+c*a,sp.pz-sn*a,sp.px+c*b,sp.pz-sn*b,sn*0.4,c*0.4,l,'f',{t,i:sp.i});
       if(s.dir>0){ q(0,sp.len-W,'otvor '+f(sp.len-W),'open'); q(sp.len-W,sp.len,'múr '+f(W),'wall'); } else { q(0,W,'múr '+f(W),'wall'); q(W,sp.len,'otvor '+f(sp.len-W),'open'); } }
     if(s.type==='fence'){
       const xs=sp.xs||fieldXs(s);
       if(xs.length>2) for(let k=0;k<xs.length-1;k++){
-        dim(sp.px+c*xs[k],sp.pz-sn*xs[k],sp.px+c*xs[k+1],sp.pz-sn*xs[k+1],sn*0.4,c*0.4,f(xs[k+1]-xs[k]),'f',{t:'field',i:sp.i,k});
+        dim(sp.px+c*xs[k],sp.pz-sn*xs[k],sp.px+c*xs[k+1],sp.pz-sn*xs[k+1],sn*0.4,c*0.4,`pole ${k+1} · `+f(xs[k+1]-xs[k]),'f',{t:'field',i:sp.i,k});
       }
     }
   });
@@ -1334,10 +1334,10 @@ dimSvg.addEventListener('click',e=>{
   const t=e.target.closest&&e.target.closest('text.cl'); if(!t) return;
   const act=JSON.parse(t.getAttribute('data-act')), s=state.segs[act.i]; if(!s) return;
   let cur, name;
-  if(act.t==='field'){ cur=fieldLen(act.i,act.k); name='Dĺžka poľa'; }
+  if(act.t==='field'){ cur=fieldLen(act.i,act.k); name=`Dĺžka poľa ${act.k+1} (prvok ${act.i+1})`; }
   else if(act.t==='open'){ cur=gOpen(s); name='Dĺžka otvoru'; }
   else if(act.t==='wall'){ cur=s.wall||0; name='Dĺžka múru'; }
-  else { cur=s.len; name=s.type==='slide'?'Celková dĺžka brány':s.type==='fence'?'Dĺžka plotu':'Dĺžka prvku'; }
+  else { cur=s.len; name=`Prvok ${act.i+1}: `+(s.type==='slide'?'Celková dĺžka brány':s.type==='fence'?'dĺžka plotu':'dĺžka prvku'); }
   dimEdit.innerHTML=`<b style="flex:1 0 100%">${name} (mm)</b><input type="number" inputmode="numeric" step="10" min="0" value="${Math.round(cur*1000)}"><button class="primary" data-ok>OK</button><button data-no>Zrušiť</button>`;
   dimEdit.style.display='flex';
   const r=stage.getBoundingClientRect(), tr=t.getBoundingClientRect();
@@ -1447,7 +1447,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.2';
+const APP_VERSION='5.3';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
