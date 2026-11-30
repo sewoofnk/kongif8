@@ -13,7 +13,7 @@
   header{padding:14px 18px;background:#1d2630;color:#fff;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
   header h1{margin:0;font-size:18px;font-weight:650}
   header span{color:#9fb0c0;font-size:13px}
-  .app{display:grid;grid-template-columns:minmax(330px,430px) 1fr;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+  .app{display:grid;grid-template-columns:minmax(330px,430px) 1fr;gap:14px;padding:14px;max-width:none;margin:0}
   .panel{display:flex;flex-direction:column;gap:12px;min-width:0}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
   .card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
@@ -1097,7 +1097,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='1.9';
+const APP_VERSION='2.0';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
