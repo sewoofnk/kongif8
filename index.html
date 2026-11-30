@@ -137,6 +137,14 @@
   #pick button[data-x]{margin:0}
   #addEnd,#addStart{position:absolute;transform:translate(-50%,-50%);z-index:6;display:none;background:var(--acc);color:#fff;border:2px solid #fff;border-radius:999px;padding:8px 14px;font-weight:600;box-shadow:0 3px 12px rgba(0,0,0,.3);white-space:nowrap}
   #addEnd:hover,#addStart:hover{background:#0b5f58}
+  @media(max-width:640px){
+    #addEnd,#addStart{padding:3px 10px;font-size:12px;border-width:1.5px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+    .hud{gap:5px;left:6px;bottom:6px;right:6px}
+    .hud button{padding:4px 8px;font-size:12px;border-radius:8px}
+    .installBtn{font-size:12px;padding:4px 8px}
+    .panRow{flex:0 0 auto;gap:5px}
+    .panRow button{min-width:32px;padding:3px 8px;font-size:13px}
+  }
   #addMenu{position:absolute;z-index:7;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:10px;width:190px;display:grid;gap:6px}
   #addMenu[hidden]{display:none}
   #addMenu b{font-size:13px;color:var(--mut)}
@@ -288,7 +296,7 @@
 <header class="top">
   <svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#1f6f5c"/><g transform="translate(256 256) scale(1.0) translate(-256 -270)"><rect x="100" y="150" width="30" height="250" rx="4" fill="#fff"/><rect x="241" y="150" width="30" height="250" rx="4" fill="#fff"/><rect x="382" y="150" width="30" height="250" rx="4" fill="#fff"/><rect x="130" y="178" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="178" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="222" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="222" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="266" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="266" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="310" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="310" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="354" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="354" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="70" y="400" width="372" height="14" rx="7" fill="#7fcfbc"/></g></svg><h1>Konfigurátor plotov</h1>
   <nav id="steps" aria-label="Kroky"></nav>
-  <button id="installBtn" class="installBtn" type="button" hidden>📲 Inštalovať aplikáciu</button>
+  <button id="installBtn" class="installBtn" type="button" hidden>📲 Inštalovať</button>
 </header>
 <section id="step1">
   <h2>Vyberte pôdorys</h2>
@@ -1360,12 +1368,13 @@ function updateAddEnd(){
   _v.set(sp.px+Math.cos(sp.phi)*sp.len, (sp.e1||0)+0.95, sp.pz-Math.sin(sp.phi)*sp.len).project(camera);
   if(_v.z>1||_v.z<-1){ addEnd.style.display='none'; }
   const W=stage.clientWidth, H=stage.clientHeight;
-  const x=Math.min(Math.max((_v.x*0.5+0.5)*W,50),W-50), y=Math.min(Math.max((-_v.y*0.5+0.5)*H,24),H-60);
+  let x=Math.min(Math.max((_v.x*0.5+0.5)*W,50),W-50), y=Math.min(Math.max((-_v.y*0.5+0.5)*H,24),H-60);
+  const mob=W<640; if(mob){ x=W-42; y=16; }
   addEnd.style.display='block'; addEnd.style.left=x+'px'; addEnd.style.top=y+'px';
   const s0=lastLayout.arr[0];
   _v.set(s0.px,(s0.e0||0)+0.95,s0.pz).project(camera);
   if(_v.z>1||_v.z<-1) addStart.style.display='none';
-  else { const x0=Math.min(Math.max((_v.x*0.5+0.5)*W,50),W-50), y0=Math.min(Math.max((-_v.y*0.5+0.5)*H,24),H-60); addStart.style.display='block'; addStart.style.left=x0+'px'; addStart.style.top=y0+'px';
+  else { let x0=Math.min(Math.max((_v.x*0.5+0.5)*W,50),W-50), y0=Math.min(Math.max((-_v.y*0.5+0.5)*H,24),H-60); if(mob){ x0=42; y0=16; } addStart.style.display='block'; addStart.style.left=x0+'px'; addStart.style.top=y0+'px';
     if(!addMenu.hidden && addMenu._follow && addAfter===-2){ addMenu.style.left=Math.min(Math.max(x0-95,8),W-200)+'px'; addMenu.style.top=Math.min(y0+22,H-250)+'px'; return; } }
   if(!addMenu.hidden && addMenu._follow && addAfter!==-2){ addMenu.style.left=Math.min(Math.max(x-95,8),W-200)+'px'; addMenu.style.top=Math.min(y+22,H-250)+'px'; }
 }
@@ -1453,7 +1462,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='5.4';
+const APP_VERSION='5.5';
 /* ===== inštalácia ako aplikácia (PWA) ===== */
 (function(){
   const btn=document.getElementById('installBtn'); if(!btn) return;
