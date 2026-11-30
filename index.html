@@ -779,10 +779,11 @@ function build(){
       let top=sp.tops[k];
       if(k===0 && i>0){ const pv=L.arr[i-1]; top=Math.max(top,pv.tops[pv.n]); }
       const need = k>0 ? !isWall(sp.s) : (i===0 ? !isWall(sp.s) : (!isWall(sp.s)||!isWall(L.arr[i-1].s)));
-      put(need,{x:sp.px+c*x, z:sp.pz-s*x, phi:sp.phi, t:sp.t0+x, g:sp.g[k], top});
+      put(need,{x:sp.px+c*x, z:sp.pz-s*x, phi:sp.phi, t:sp.t0+x, g:sp.g[k], top, seg:sp.i, k});
     }
     if(i===L.arr.length-1) put(!isWall(sp.s),{x:sp.px+c*sp.len, z:sp.pz-s*sp.len, phi:sp.phi, t:sp.t0+sp.len, g:sp.g[sp.n], top:sp.tops[sp.n]});
   });
+  stats.postMeta=posts.map(p=>({seg:p.seg,k:p.k}));
   const dims = sz=>sz.split('x').map(v=>+v/1000);
   posts.forEach((p,pi)=>{
     p.idx=pi; p.h=p.top-p.g;
@@ -999,6 +1000,35 @@ function setFieldLen(si,k,v){
   s.fl=fl.map(x=>Math.round(x*1000)/1000); s.len=Math.round(s.fl.reduce((a,b)=>a+b,0)*1000)/1000;
   fitCam(); renderSegs(); refresh();
 }
+/* posun vnútorného stĺpika: susedné polia musia ostať v rozsahu 0,3 – 2,0 m */
+function postMoveInfo(pi){
+  const m=stats.postMeta&&stats.postMeta[pi]; if(!m) return null;
+  const sg=state.segs[m.seg]; if(!sg||sg.type!=='fence') return null;
+  const xs=fieldXs(sg), k=m.k; if(!(k>0&&k<xs.length-1)) return null;
+  const lo=Math.max(xs[k-1]+0.3,xs[k+1]-FIELD_DEF), hi=Math.min(xs[k-1]+FIELD_DEF,xs[k+1]-0.3);
+  return {seg:m.seg,k,x:xs[k],left:xs[k]-xs[k-1],right:xs[k+1]-xs[k],lo,hi};
+}
+function postMoveHtml(pi){
+  const I=postMoveInfo(pi), f=v=>String(Math.round(v*100)/100).replace('.',',');
+  if(!I) return '<div class="note" style="margin:8px 0 0">Stĺpik na okraji prvku sa posúva zmenou dĺžky susedného prvku alebo poľa.</div>';
+  const ok=I.hi>=I.lo-1e-9;
+  return `<label>Posunúť stĺpik – poloha od začiatku prvku (m)</label>
+    <div class="stepper"><button data-pm="-0.05">−</button><input type="number" inputmode="decimal" id="pkMove" step="0.05" min="${I.lo.toFixed(2)}" max="${I.hi.toFixed(2)}" value="${+I.x.toFixed(2)}"><button data-pm="0.05">+</button></div>
+    <div class="note" style="margin:4px 0 0">Pole vľavo ${f(I.left)} m · vpravo ${f(I.right)} m (max. 2,0 m)</div>`+(ok?'':'<div class="pkWarn">Tieto polia sa nedajú posunúť – spolu presahujú 4 m.</div>');
+}
+function movePost(pi,x){
+  const I=postMoveInfo(pi); if(!I) return;
+  const sg=state.segs[I.seg], xs=fieldXs(sg), k=I.k;
+  let nx=Math.round(x*100)/100, clamped=false;
+  if(I.hi<I.lo-1e-9) return;
+  if(nx>I.hi+1e-9){ nx=I.hi; clamped=true; } if(nx<I.lo-1e-9){ nx=I.lo; clamped=true; }
+  nx=Math.round(nx*1000)/1000;
+  const fl=[]; for(let j=0;j<xs.length-1;j++) fl.push(xs[j+1]-xs[j]);
+  fl[k-1]=nx-xs[k-1]; fl[k]=xs[k+1]-nx;
+  sg.fl=fl.map(v=>Math.round(v*1000)/1000); sg.len=Math.round(sg.fl.reduce((a,b)=>a+b,0)*1000)/1000;
+  if(clamped) toast('Pole môže mať najviac 2,0 m (min. 0,3 m) – stĺpik sa posunul len po limit');
+  refresh(); showPick(); drawSel();
+}
 function showPick(){
   const el=$('pick'); if(!el) return;
   if(!sel){ el.style.display='none'; return; }
@@ -1009,6 +1039,7 @@ function showPick(){
     el.innerHTML=`<b>Stĺpik ${sel.i+1}</b> <button data-x="1" title="Zavrieť">✕</button>
       <label>Farba stĺpika</label><select id="pkCol">${colOpts(ov.col,'podľa nastavenia')}</select>
       <label>Veľkosť</label><select id="pkSize"><option value="">automaticky</option>${sizes}</select>
+      ${postMoveHtml(sel.i)}
       <button id="pkAll">Použiť farbu pre všetky stĺpiky</button>`;
   } else if(sel.kind==='slat'){
     const cur=(state.slatOv&&state.slatOv[sel.key])||'';
@@ -1076,6 +1107,8 @@ function showPick(){
     if(sg.dataset.seg==='del'){ state.segs.splice(sel.i,1); sel=null; structural(); fitCam(); }
     else if(sg.dataset.seg==='insert'){ openAddMenu(sel.i,false); }
   });
+  el.addEventListener('click',e=>{ const b=e.target.closest('[data-pm]'); if(!b||!sel||sel.kind!=='post') return; const I=postMoveInfo(sel.i); if(I) movePost(sel.i,I.x+parseFloat(b.dataset.pm)); });
+  el.addEventListener('change',e=>{ if(e.target.id==='pkMove'&&sel&&sel.kind==='post'){ const v=parseFloat(e.target.value); if(v>=0) movePost(sel.i,v); } });
   el.addEventListener('input',e=>{ if(e.target.id==='pkFl'&&sel&&sel.kind==='slat'){ const v=parseFloat(e.target.value); if(v>0) setFieldLen(sel.seg,sel.k,v); } });
   el.addEventListener('click',e=>{
     const b=e.target.closest('[data-fl]'); if(!b||!sel||sel.kind!=='slat') return;
@@ -1210,7 +1243,7 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='3.2';
+const APP_VERSION='3.4';
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -2108,36 +2141,36 @@ const GATE_OPT=[['','bez brány / bránky'],['wicket','Bránka'],['slide','Brán
 function openDimDlg(t){
   dimTpl=t; const T=TPL_SIDES[t];
   $('dimTitle').textContent='Rozmery – '+(t==='straight'?'rovný plot':t==='L'?'pôdorys L':'pôdorys U');
-  $('dimBody').innerHTML='<div class="sub">Zadajte dĺžku každej strany (v osiach stĺpikov), dĺžku jedného poľa (max. 2,0 m; viac sa vyžaduje špeciálne dimenzovanie) a prípadne bránku alebo bránu. Všetko sa dá neskôr upraviť.</div>'+
+  $('dimBody').innerHTML='<div class="sub">Zadajte celkovú dĺžku každej strany (v osiach stĺpikov) a prípadne bránku alebo bránu s presnou polohou. Dĺžku polí plotu vypočíta stránka sama (rovnomerne, každé max. 2,0 m). Všetko sa dá neskôr upraviť.</div>'+
     T.sides.map((sd,i)=>`<div class="dside" data-i="${i}"><b>Strana ${i+1}</b><div class="dgrid">
       <div><label>Dĺžka strany (m)</label><input type="number" step="0.1" min="1" data-k="len" value="${sd.len}"></div>
-      <div><label>Dĺžka poľa (m, max. 2,0)</label><input type="number" step="0.05" min="0.5" data-k="field" value="2"></div>
       <div><label>Prvok v strane</label><select data-k="gate">${GATE_OPT.map(([v,n])=>`<option value="${v}" ${v===sd.gate?'selected':''}>${n}</option>`).join('')}</select></div>
       <div><label>Šírka brány (m)</label><input type="number" step="0.1" min="0.8" data-k="w" value="${sd.w}"></div>
-      <div><label>Poloha brány</label><select data-k="pos"><option value="end">na konci strany</option><option value="mid">v strede strany</option><option value="start">na začiatku strany</option></select></div>
+      <div><label>Brána začína (m od začiatku strany)</label><input type="number" step="0.05" min="0" data-k="off" value="${Math.max(0,sd.len-sd.w)}"></div>
     </div></div>`).join('');
   $('dimErr').hidden=true; $('dimDlg').hidden=false;
-  document.querySelectorAll('#dimBody [data-k="gate"]').forEach(g=>g.dispatchEvent(new Event('change',{bubbles:true})));
+  document.querySelectorAll('#dimBody [data-k="gate"]').forEach(g=>{ g.dataset.init='1'; g.dispatchEvent(new Event('change',{bubbles:true})); delete g.dataset.init; });
 }
 function dimBuild(){
   const T=TPL_SIDES[dimTpl], segs=[], errs=[];
   document.querySelectorAll('#dimBody .dside').forEach((el,i)=>{
     const v=k=>el.querySelector('[data-k="'+k+'"]').value;
-    const len=parseFloat(v('len')), fld=parseFloat(v('field')), g=v('gate'); let w=parseFloat(v('w'));
+    const len=parseFloat(v('len')), g=v('gate'); let w=parseFloat(v('w'));
     if(!(len>=1)){ errs.push(`Strana ${i+1}: zadajte dĺžku aspoň 1 m.`); return; }
-    const fieldVal=(fld>=0.5&&fld<=30)?fld:2;
-    const mk=(type,l)=>{ const o={type,len:Math.round(l*100)/100}; if(type==='fence') o.field=fieldVal; if(type==='wicket') o.hinge='L'; if(type==='slide'){o.dir=1;o.motor=true;} if(type==='swing') o.motor=true; return o; };
+    const mk=(type,l)=>{ const o={type,len:Math.round(l*100)/100}; if(type==='wicket') o.hinge='L'; if(type==='slide'){o.dir=1;o.motor=true;} if(type==='swing') o.motor=true; return o; };
+    const m2=x=>String(Math.round(x*100)/100).replace('.',',');
     let parts=[];
     if(g){
-      const lim=SEG_TYPES[g];
-      if(!(w>=lim.min&&w<=lim.max)){ errs.push(`Strana ${i+1}: šírka prvku „${lim.name}“ musí byť ${String(lim.min).replace('.',',')} – ${String(lim.max).replace('.',',')} m.`); return; }
-      const rest=len-w;
-      if(rest<0.5 && rest>0.001){ errs.push(`Strana ${i+1}: po odpočítaní brány zostáva ${String(Math.round(rest*100)/100).replace('.',',')} m plotu – zadajte 0 alebo aspoň 0,5 m.`); return; }
-      if(rest<-0.001){ errs.push(`Strana ${i+1}: brána je dlhšia ako strana.`); return; }
-      const pos=v('pos'), f=rest>0.001;
-      if(pos==='start') parts=[mk(g,w)].concat(f?[mk('fence',rest)]:[]);
-      else if(pos==='mid'&&f){ const h=Math.round(rest/2*100)/100; parts=[mk('fence',h),mk(g,w),mk('fence',rest-h)]; if(rest/2<0.5) parts=[mk('fence',rest),mk(g,w)]; }
-      else parts=(f?[mk('fence',rest)]:[]).concat([mk(g,w)]);
+      const lim=SEG_TYPES[g], off=parseFloat(v('off'));
+      if(!(w>=lim.min&&w<=lim.max)){ errs.push(`Strana ${i+1}: šírka prvku „${lim.name}“ musí byť ${m2(lim.min)} – ${m2(lim.max)} m.`); return; }
+      if(!(off>=0)){ errs.push(`Strana ${i+1}: zadajte, kde brána začína (0 alebo viac m).`); return; }
+      const right=len-off-w;
+      if(right<-0.001){ errs.push(`Strana ${i+1}: brána (od ${m2(off)} m, šírka ${m2(w)} m) presahuje dĺžku strany ${m2(len)} m.`); return; }
+      if(off>0.001&&off<0.5){ errs.push(`Strana ${i+1}: pred bránou zostáva ${m2(off)} m plotu – zadajte 0 alebo aspoň 0,5 m.`); return; }
+      if(right>0.001&&right<0.5){ errs.push(`Strana ${i+1}: za bránou zostáva ${m2(right)} m plotu – zadajte 0 alebo aspoň 0,5 m.`); return; }
+      if(off>0.001) parts.push(mk('fence',off));
+      parts.push(mk(g,w));
+      if(right>0.001) parts.push(mk('fence',right));
     } else parts=[mk('fence',len)];
     if(i>0) parts[0].turn=1;
     segs.push(...parts);
@@ -2145,10 +2178,16 @@ function dimBuild(){
   return {segs,errs};
 }
 $('dimBody').addEventListener('change',e=>{
-  const el=e.target; if(el.dataset.k!=='gate') return;
-  const sd=el.closest('.dside'), w=sd.querySelector('[data-k="w"]'), pos=sd.querySelector('[data-k="pos"]');
-  if(el.value){ w.value=SEG_TYPES[el.value].def; }
-  [w,pos].forEach(x=>x.parentElement.style.display=el.value?'':'none');
+  const el=e.target, sd=el.closest('.dside'); if(!sd) return;
+  const q=k=>sd.querySelector('[data-k="'+k+'"]');
+  if(el.dataset.k==='off') el.dataset.touched='1';
+  if(el.dataset.k==='gate' && el.value && !el.dataset.init) q('w').value=SEG_TYPES[el.value].def;
+  if(el.dataset.k==='gate'||el.dataset.k==='w'||el.dataset.k==='len'){
+    const o=q('off'), L=parseFloat(q('len').value), W=parseFloat(q('w').value);
+    if(!o.dataset.touched && L>0 && W>0) o.value=Math.max(0,Math.round((L-W)*100)/100);
+  }
+  const has=!!q('gate').value;
+  [q('w'),q('off')].forEach(x=>x.parentElement.style.display=has?'':'none');
 });
 document.addEventListener('DOMContentLoaded',()=>{});
 $('dimOk').onclick=()=>{
