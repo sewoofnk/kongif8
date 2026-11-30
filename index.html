@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Konfigurátor hliníkových plotov a brán</title>
+<meta name="theme-color" content="#1f6f5c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Plotový konfigurátor">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Crect width=%22512%22 height=%22512%22 rx=%2296%22 fill=%22%231f6f5c%22/%3E%3Cg transform=%22translate%28256 256%29 scale%281.0%29 translate%28-256 -270%29%22%3E%3Crect x=%22100%22 y=%22150%22 width=%2230%22 height=%22250%22 rx=%224%22 fill=%22%23fff%22/%3E%3Crect x=%22241%22 y=%22150%22 width=%2230%22 height=%22250%22 rx=%224%22 fill=%22%23fff%22/%3E%3Crect x=%22382%22 y=%22150%22 width=%2230%22 height=%22250%22 rx=%224%22 fill=%22%23fff%22/%3E%3Crect x=%22130%22 y=%22178%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22271%22 y=%22178%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22130%22 y=%22222%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22271%22 y=%22222%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22130%22 y=%22266%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22271%22 y=%22266%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22130%22 y=%22310%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22271%22 y=%22310%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22130%22 y=%22354%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%22271%22 y=%22354%22 width=%22111%22 height=%2222%22 rx=%223%22 fill=%22%23bfe6dc%22/%3E%3Crect x=%2270%22 y=%22400%22 width=%22372%22 height=%2214%22 rx=%227%22 fill=%22%237fcfbc%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
   :root{
     --bg:#f3f5f7; --card:#fff; --ink:#1d2630; --mut:#5c6b7a; --line:#dde3e9; --acc:#1f6f5c; --acc2:#e9f4f1;
@@ -169,6 +177,12 @@
   :root{ --acc:#1b5e4b; --acc2:#e8f0ed; --bg:#e9ebec; --line:#d9dddf; }
   html,body{background:radial-gradient(ellipse at 30% 20%,#f3f4f4,#e3e5e6 70%) fixed}
   header.top{background:transparent;color:var(--ink);padding:14px 22px;display:flex;align-items:center;gap:30px}
+  header.top .logo{width:34px;height:34px;flex:none;border-radius:9px}
+  .installBtn{margin-left:auto;white-space:nowrap;font-size:13px;padding:6px 10px}
+  #instDlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:50;padding:16px}
+  #instDlg[hidden]{display:none}
+  #instDlg .box{background:#fff;border-radius:14px;max-width:380px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  #instDlg ol{padding-left:20px;margin:8px 0}
   header.top h1{font-size:15px;font-weight:600;color:var(--mut);white-space:nowrap}
   #steps{display:flex;align-items:center;flex:1;max-width:760px;gap:0}
   #steps .st{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink);background:none;border:none;padding:0;min-height:0;white-space:nowrap}
@@ -213,6 +227,19 @@
   .sw button{flex-direction:column;border-radius:3px;border:1px solid #d3d7d9;background:transparent;padding:0;gap:6px;width:calc(33.3% - 8px);font-size:13px;color:var(--mut)}
   .sw button i{width:100%;height:56px;border-radius:2px;border:none}
   .sw button.on{background:transparent;border-color:#3b4a46;color:var(--ink)}
+  .oi{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .oi .ph{width:64px;height:64px;display:grid;place-items:center}
+  .oi .ph svg{width:56px;height:56px}
+  .oi .tt{font-weight:600;font-size:14px;line-height:1.3}
+  .oi dl{display:grid;grid-template-columns:max-content 1fr;gap:1px 14px;margin:5px 0 0;font-size:12.5px}
+  .oi dt{color:var(--mut)} .oi dd{margin:0;font-weight:600}
+  .oi .qt{font-size:15px;color:var(--mut);white-space:nowrap;padding-left:6px}
+  .oi .qt b{color:var(--ink)}
+  .oi .tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#1f7a5c;border-radius:4px;padding:1px 6px;margin-left:6px}
+  .oi.sub{margin-left:18px;padding:9px 4px;background:#f9fbfb;border-left:3px solid #cfe5df}
+  .oi.sub .ph{width:48px;height:48px} .oi.sub .ph svg{width:42px;height:42px} .oi.sub{grid-template-columns:48px 1fr auto}
+  .oi.sub .tt{font-size:13px}
+  @media(max-width:520px){ .oi{grid-template-columns:52px 1fr auto;gap:8px} .oi .ph{width:52px;height:52px} .oi .ph svg{width:46px;height:46px} }
   #order tr.sub td{font-size:12.5px;color:var(--mut);padding-left:14px;background:#f7f9f9}
   #order tr.sub td.n{padding-left:4px}
   .tabs{background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:0}
@@ -256,8 +283,9 @@
 </head>
 <body>
 <header class="top">
-  <h1>Konfigurátor plotov</h1>
+  <svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#1f6f5c"/><g transform="translate(256 256) scale(1.0) translate(-256 -270)"><rect x="100" y="150" width="30" height="250" rx="4" fill="#fff"/><rect x="241" y="150" width="30" height="250" rx="4" fill="#fff"/><rect x="382" y="150" width="30" height="250" rx="4" fill="#fff"/><rect x="130" y="178" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="178" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="222" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="222" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="266" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="266" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="310" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="310" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="130" y="354" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="271" y="354" width="111" height="22" rx="3" fill="#bfe6dc"/><rect x="70" y="400" width="372" height="14" rx="7" fill="#7fcfbc"/></g></svg><h1>Konfigurátor plotov</h1>
   <nav id="steps" aria-label="Kroky"></nav>
+  <button id="installBtn" class="installBtn" type="button" hidden>📲 Inštalovať aplikáciu</button>
 </header>
 <section id="step1">
   <h2>Vyberte východiskovú šablónu</h2>
@@ -945,7 +973,11 @@ function build(){
       const t0=sx0+0.01+(dir>0?w+tl-0.15:-tl+0.05);
       [0,0.35].forEach(o=>box(sg, t0-(dir>0?o:-o),e0,zl-0.08, 0.1,clear+0.02,0.16, zinc));   // kolieska na základe
       box(sg, dir>0?sx0+0.01+w:sx0+0.01-tl,e0,zl-0.15, tl,0.02,0.3, mkMat('#a7a49c',{metalness:0,roughness:.95}));  // betónový základ
-      if(s.motor){ const mx=W>0?(dir>0?len-W/2-0.15:W/2-0.15):sx0+0.01+(dir>0?w+tl*0.4:-tl*0.4-0.3); box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
+      let mx=0;
+      if(s.motor){
+        if(W>0) mx=dir>0?len-W/2-0.15:W/2-0.15;
+        else { const cw=0.7, wx2=dir>0?x1+0.02:x0-0.02-cw, cm=mkMat('#a7a49c',{metalness:0,roughness:.95});   // múr pri pohone (zobrazený aj bez zadaného múru)
+          box(sg, wx2,e0,-0.125, cw,H,0.25, cm); box(sg, wx2-0.02,e0+H,-0.145, cw+0.04,0.05,0.29, cm); mx=wx2+cw/2-0.15; } box(sg, mx,e0,zl-0.3, 0.3,0.4,0.25, mkMat('#c9ccd0',{metalness:.2,roughness:.6})); }
       sg.add(g);
       animators.push(o=>{ g.position.x = sx0+0.01 + dir*o*(w+0.02); });
       stats.slide.push(s);
@@ -1124,7 +1156,8 @@ function showPick(){
       <button id="pkSlatField">Celá výplň poľa – farba</button>
       <button id="pkSlatAlt">Každá 2. lamela v poli</button>
       <button id="pkSlatReset">Zrušiť úpravy v poli</button>
-      <button id="pkSlatSeg" class="primary">Upraviť celý prvok…</button>`;
+      <button id="pkSlatSeg" class="primary">Upraviť celý prvok…</button>
+      <button id="pkFieldDel" class="danger">${(()=>{ const q=state.segs[sel.seg]; return q&&q.type==='fence'&&fieldXs(q).length>2?'Odstrániť toto pole':'Odstrániť celý prvok'; })()}</button>`;
   } else {
     const s=state.segs[sel.i]; if(!s){ sel=null; el.style.display='none'; return; }
     const T=SEG_TYPES[s.type], H=segH(s), i=sel.i;
@@ -1197,6 +1230,14 @@ function showPick(){
   });
   el.addEventListener('click',e=>{
     const id=e.target.id; if(!sel||sel.kind!=='slat'||!/^pkSlat(Field|Alt|Reset|Seg)$/.test(id)) return;
+    if(id==='pkFieldDel'){
+      const sg=state.segs[sel.seg]; if(!sg) return; const k=sel.k;
+      if(sg.type==='fence'&&fieldXs(sg).length>2){
+        const xs=fieldXs(sg), fl=[]; for(let j=0;j<xs.length-1;j++) fl.push(xs[j+1]-xs[j]);
+        fl.splice(k,1); sg.fl=fl.map(v=>Math.round(v*1000)/1000); sg.len=Math.round(sg.fl.reduce((a,b)=>a+b,0)*1000)/1000;
+        if(sg.wb){ const nw={}; Object.keys(sg.wb).forEach(b=>{ b=+b; if(b<=k) nw[b]=true; else if(b>k+1) nw[b-1]=true; }); sg.wb=Object.keys(nw).length?nw:undefined; if(!sg.wb) delete sg.wb; }
+      } else state.segs.splice(sel.seg,1);
+      structural(); fitCam(); return; }
     if(id==='pkSlatSeg'){ sel={kind:'seg',i:sel.seg}; showPick(); drawSel(); return; }
     const v=$('pkSlatCol').value, pre=sel.seg+'.'+sel.k+'.';
     for(let i=0;i<sel.n;i++){
@@ -1358,7 +1399,27 @@ function groupPieces(arr){
   return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([k,n])=>`${n} × ${fmt(k/1000)} m`).join(', ');
 }
 /* Číslo verzie – pri každej úprave sa zvýši */
-const APP_VERSION='4.2';
+const APP_VERSION='4.3';
+/* ===== inštalácia ako aplikácia (PWA) ===== */
+(function(){
+  const btn=document.getElementById('installBtn'); if(!btn) return;
+  let dp=null; const standalone=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone) return;
+  btn.hidden=false;
+  window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); dp=e; });
+  window.addEventListener('appinstalled',()=>{ btn.hidden=true; });
+  btn.onclick=async()=>{
+    if(dp){ dp.prompt(); try{ await dp.userChoice; }catch(_){} dp=null; return; }
+    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    let d=document.getElementById('instDlg'); if(!d){ d=document.createElement('div'); d.id='instDlg'; d.innerHTML='<div class="box"></div>'; d.addEventListener('click',e=>{ if(e.target===d||e.target.closest('[data-close]')) d.hidden=true; }); document.body.appendChild(d); }
+    d.querySelector('.box').innerHTML='<b>Inštalácia aplikácie</b>'+(ios
+      ?'<ol><li>Otvorte stránku v <b>Safari</b>.</li><li>Ťuknite na <b>Zdieľať</b> (štvorec so šípkou).</li><li>Zvoľte <b>Pridať na plochu</b>.</li></ol>'
+      :'<ol><li>Otvorte stránku v <b>Chrome</b> alebo <b>Edge</b> priamo na jej adrese (nie v náhľade).</li><li>V menu ⋮ zvoľte <b>Inštalovať aplikáciu</b> alebo <b>Pridať na plochu</b>.</li></ol>')
+      +'<p style="font-size:12.5px;color:#5c6b7a;margin:6px 0">Po inštalácii sa stránka otvára ako samostatná aplikácia s logom a funguje aj bez internetu.</p><button data-close class="primary">Zavrieť</button>';
+    d.hidden=false;
+  };
+  if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(_){} }
+})();
 $('appVer').textContent=APP_VERSION;
 /* ================= Katalógové čísla (SKU) a zostavy ================= */
 const COLCODE={antracit:['R7016'],cierna:['R9005'],hneda:['R8017'],siva:['R9006'],natural:['N'],dub:['W01','W02','W03']};
@@ -1586,6 +1647,47 @@ function cutPlan(){
   });
   return cuts;
 }
+/* ===== „Čo objednať“: karta položky (obrázok, názov, katalógové číslo, vlastnosti, počet) ===== */
+const THUMB_COL='#2b3238';
+function itemThumb(name,sku){
+  const n=(name+' '+(sku||'')).toLowerCase(); const c=THUMB_COL, lt='#8b959d';
+  const S=b=>`<svg viewBox="0 0 64 64" aria-hidden="true">${b}</svg>`;
+  if(/skrutk|vrut/.test(n)) return S(`<g transform="rotate(-35 32 32)"><rect x="9" y="27" width="12" height="10" rx="2" fill="${lt}"/><rect x="21" y="29.5" width="34" height="5" fill="#a9b2b9"/><path d="M26 29.5l3 5M32 29.5l3 5M38 29.5l3 5M44 29.5l3 5M50 29.5l3 5" stroke="#6f7a82" stroke-width="1.4"/></g>`);
+  if(/matic/.test(n)) return S(`<polygon points="32,12 50,22 50,42 32,52 14,42 14,22" fill="${lt}"/><circle cx="32" cy="32" r="8" fill="#fff"/>`);
+  if(/podložk/.test(n)) return S(`<circle cx="32" cy="32" r="20" fill="${lt}"/><circle cx="32" cy="32" r="8" fill="#fff"/>`);
+  if(/kotv|hmožd/.test(n)) return S(`<rect x="26" y="8" width="12" height="46" rx="5" fill="${lt}"/><path d="M26 20h12M26 28h12M26 36h12M26 44h12" stroke="#6f7a82" stroke-width="2"/>`);
+  if(/platň|plech/.test(n)&&!/skrutk/.test(n)) return S(`<polygon points="10,36 38,24 54,32 26,46" fill="${c}"/><polygon points="10,36 26,46 26,52 10,42" fill="#161a1d"/><polygon points="26,46 54,32 54,38 26,52" fill="#3a434a"/>`);
+  if(/krytk|krytky|doraz|záves|zámok|kľučk|zástrč|vložka|koliesk|hrebe|napin|držiak|konzol|príchytk|vedenie|nábeh/.test(n)){
+    if(/koliesk/.test(n)) return S(`<circle cx="32" cy="34" r="15" fill="${lt}"/><circle cx="32" cy="34" r="5" fill="${c}"/><rect x="26" y="8" width="12" height="12" fill="${c}"/>`);
+    if(/zámok|kľučk|vložka|záves|zástrč|doraz/.test(n)) return S(`<rect x="14" y="20" width="36" height="24" rx="4" fill="${lt}"/><circle cx="32" cy="32" r="6" fill="${c}"/>`);
+    return S(`<polygon points="12,26 40,16 54,22 26,34" fill="${c}"/><polygon points="12,26 26,34 26,44 12,36" fill="#161a1d"/><polygon points="26,34 54,22 54,32 26,44" fill="#3a434a"/>`);
+  }
+  if(/pohon|motor/.test(n)) return S(`<rect x="12" y="22" width="40" height="24" rx="5" fill="#c9ced2"/><rect x="18" y="28" width="14" height="6" fill="${lt}"/>`);
+  if(/stĺpik|stlpik|\/p\d+x\d+/.test(n)) return S(`<polygon points="14,12 50,12 46,54 18,54" fill="${c}"/><rect x="21" y="19" width="22" height="8" fill="#161a1d"/><rect x="25" y="31" width="14" height="14" fill="#161a1d"/><rect x="29" y="22" width="6" height="26" fill="#444d54"/>`);
+  if(/lišt|lista|\/pc\d+x\d+|\/a2f|dištanč/.test(n)) return S(`<polygon points="26,6 38,6 38,56 26,56" fill="${c}"/><rect x="26" y="6" width="5" height="50" fill="#444d54"/>`);
+  if(/výplň|vyplň|lamel|\/s20x|žalúz/.test(n)) return S(`<polygon points="6,36 44,18 58,24 20,42" fill="${c}"/><polygon points="6,36 20,42 20,46 6,40" fill="#161a1d"/><polygon points="20,42 58,24 58,28 20,46" fill="#3a434a"/>`);
+  if(/adaptér|adapter|profil|prechod|rám|rýl|koľajn/.test(n)) return S(`<rect x="14" y="10" width="14" height="44" fill="${c}"/><rect x="28" y="10" width="8" height="44" fill="#444d54"/><rect x="36" y="22" width="14" height="22" fill="#161a1d"/>`);
+  return S(`<rect x="14" y="14" width="36" height="36" rx="6" fill="${c}"/><rect x="22" y="22" width="20" height="20" rx="3" fill="#444d54"/>`);
+}
+function itemAttrs(name,sku){
+  const n=name||'', rows=[];
+  const col=(n.match(/(Antracit|Čierna|Hnedá|Sivá|Biela|Natural|Dub)[^,)]*?(?:R(?:AL)?\s?\d{4})/i)||[])[0];
+  if(/nerez|AISI|A-DIN|\bA2\b/i.test(n+' '+(sku||''))){
+    rows.push(['Materiál',/316/.test(n)?'Nerez AISI 316':'Nerez AISI 304']);
+    const m=n.match(/M\d+\s*[x×]\s*(\d+)|\d+[,.]?\d*\s*[x×]\s*(\d+)/); const L=m&&(m[1]||m[2]);
+    if(L&&/skrutk|vrut/i.test(n)) { rows.push(['Povrchová úprava','Natural']); rows.push(['L',L]); } else { rows.push(['Povrchová úprava','Natural']); rows.push(['Vzhľad','Natural']); }
+  } else if(/hliník|hlinik|^FG\//i.test(n+' '+(sku||''))){
+    rows.push(['Materiál','Hliník']); rows.push(['Povrchová úprava','Práškovaný s textúrou']);
+    if(col) rows.push(['Vzhľad',col.replace(/\s+(R(?:AL)?)\s?(\d{4})/i,' RAL$2').replace(/RALAL/i,'RAL')]);
+  } else if(/oceľ|pozinkov|\bZn\b/i.test(n)){
+    rows.push(['Materiál','Oceľ']); rows.push(['Povrchová úprava','Zinkované']);
+  }
+  return rows;
+}
+function orderItem(name,sku,qty,unit,est,tag,sub){
+  const at=itemAttrs(name,sku).map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+  return `<div class="oi${sub?' sub':''}"><div class="ph">${itemThumb(name,sku)}</div><div><div class="tt">${name}${est?' *':''}${tag?`<span class="tag">${tag}</span>`:''}</div>${sku?`<button class="sku" data-copy="${sku}" title="Kopírovať katalógové číslo">${sku}</button>`:''}${at?`<dl>${at}</dl>`:''}</div><div class="qt"><b>${qty}</b> ${unit==='ks'||!unit?'ks':unit}</div></div>`;
+}
 function renderBOM(){
   const lines=computeBOM(); window.__lines=lines;
   let sum=0;
@@ -1604,7 +1706,7 @@ function renderBOM(){
   const nc=Object.keys(customPrices).length;
   $('priceNote').textContent = nc ? `Používa sa vlastný cenník (${nc} upravených položiek).` : '';
   const cuts=cutPlan();
-  const subRows=l=>{
+  const subRowsOld=l=>{
     if(!l.parts||!l.parts.length) return '';
     const sl=l.parts.filter(p=>/^FG\/S20x/.test(p[1]||''));
     return l.parts.map(p=>{
@@ -1613,11 +1715,20 @@ function renderBOM(){
       return `<tr class="sub"><td>↳ ${p[2]||''}${tag}${p[1]?`<br><button class="sku" data-copy="${p[1]}" title="Kopírovať katalógové číslo">${p[1]}</button>`:''}</td><td class="n">${n} ks</td></tr>`;
     }).join('');
   };
-  const orderRows=lines.map(l=>`<tr><td>${l.name}${l.est?' *':''}${l.sku?`<br><button class="sku" data-copy="${l.sku}" title="Kopírovať katalógové číslo">${l.sku}</button>`:''}</td><td class="n"><b>${l.qty} ${l.unit}</b></td></tr>`+subRows(l)).join('');
+  const subRows=l=>{
+    if(!l.parts||!l.parts.length) return '';
+    const sl=l.parts.filter(p=>/^FG\/S20x/.test(p[1]||''));
+    return l.parts.map(p=>{
+      let n=p[0], tag='';
+      if(sl.length===1&&sl[0]===p&&l.fillN>0&&l.fillN!==p[0]){ n=l.fillN; tag=`prepočítané na zadaný rozmer (set: ${p[0]} ks)`; }
+      return orderItem(p[2]||'',p[1],n,'ks',false,tag,true);
+    }).join('');
+  };
+  const orderRows=lines.map(l=>orderItem(l.name,l.sku,l.qty,l.unit,l.est,'',false)+subRows(l)).join('');
   const hasEst=lines.some(l=>l.est);
   const missing=window.__missing||[], lenwarn=window.__lenwarn||[], gwarn=window.__gatewarn||[], gused=window.__gateused||[], gfill=window.__gatefill||[];
   $('order').innerHTML = lines.length ? `
-    <table><thead><tr><th>Položka</th><th class="n">Počet</th></tr></thead><tbody>${orderRows}</tbody></table>
+    <div class="olist">${orderRows}</div>
     ${cuts.length?`<div class="note"><b>Rezný plán</b> (rez 4 mm, výpočet z reálnych rozmerov polí):<br>${cuts.join('<br>')}</div>`:''}
     ${skuOn()?'<div class="note">Pozor na dĺžky: ceny v cenníku závisia od dĺžky kusu (napr. 6000 mm tyč alebo 120 mm kus). Stránka berie z katalógu dĺžku podľa katalógového čísla; stĺpiky sa režú zo 6 m kusu a cena sa počíta pomerne k potrebnej dĺžke.</div>':''}
     ${gwarn.length?`<div class="warn">${gwarn.join('<br>')}</div>`:''}
